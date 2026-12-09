@@ -1,9 +1,9 @@
-﻿using Anywhere.ArcGIS.Common;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.Serialization;
 using System.Text;
+using Anywhere.ArcGIS.Common;
 
 namespace Anywhere.ArcGIS.Operation
 {
@@ -68,9 +68,7 @@ namespace Anywhere.ArcGIS.Operation
         {
             get
             {
-                return Geometry == null
-                    ? GeometryTypes.Envelope
-                    : GeometryTypes.TypeMap[Geometry.GetType()]();
+                return GeometryTypes.ToTypeName(Geometry?.GetType());
             }
         }
 

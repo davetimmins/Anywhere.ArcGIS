@@ -1,6 +1,6 @@
-﻿using Anywhere.ArcGIS.Common;
-using System;
+﻿using System;
 using System.Runtime.Serialization;
+using Anywhere.ArcGIS.Common;
 
 namespace Anywhere.ArcGIS.Operation.Admin
 {

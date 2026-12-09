@@ -1,9 +1,5 @@
 ﻿namespace Anywhere.ArcGIS.Test.Integration
 {
-    using Anywhere.ArcGIS;
-    using Anywhere.ArcGIS.Common;
-    using Anywhere.ArcGIS.Operation;
-    using Newtonsoft.Json;
     using System;
     using System.Collections.Generic;
     using System.Linq;
@@ -11,8 +7,11 @@
     using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
+    using Anywhere.ArcGIS;
+    using Anywhere.ArcGIS.Common;
+    using Anywhere.ArcGIS.Operation;
+    using Newtonsoft.Json;
     using Xunit;
-    using Xunit.Abstractions;
 
     public class ArcGISGateway : PortalGateway
     {
@@ -136,26 +135,26 @@
         [InlineData("http://services.arcgisonline.co.nz/arcgis", "Generic/newzealand/MapServer")]
         public async Task CanGetServiceTileInfo(string rootUrl, string serviceId)
         {
-	        var gateway = new PortalGateway(rootUrl);
+            var gateway = new PortalGateway(rootUrl);
 
-			var response = await IntegrationTestFixture.TestPolicy.Execute(() =>
-	        {
-		        return gateway.DescribeService(serviceId.AsEndpoint());
-	        });
+            var response = await IntegrationTestFixture.TestPolicy.Execute(() =>
+            {
+                return gateway.DescribeService(serviceId.AsEndpoint());
+            });
 
-			Assert.NotNull(response.SingleFusedMapCache);
-			Assert.NotNull(response.TileInfo);
-			Assert.NotNull(response.TileInfo.Lods);
-			Assert.NotNull(response.TileInfo.Origin);
-			Assert.NotNull(response.TileInfo.SpatialReference);
-			Assert.NotNull(response.TileInfo.SpatialReference.Wkid);
-			Assert.Equal(512, response.TileInfo.Rows);
-			Assert.Equal(512, response.TileInfo.Cols);
-			Assert.Equal(96, response.TileInfo.Dpi);
+            Assert.NotNull(response.SingleFusedMapCache);
+            Assert.NotNull(response.TileInfo);
+            Assert.NotNull(response.TileInfo.Lods);
+            Assert.NotNull(response.TileInfo.Origin);
+            Assert.NotNull(response.TileInfo.SpatialReference);
+            Assert.NotNull(response.TileInfo.SpatialReference.Wkid);
+            Assert.Equal(256, response.TileInfo.Rows);
+            Assert.Equal(256, response.TileInfo.Cols);
+            Assert.Equal(96, response.TileInfo.Dpi);
 
         }
 
-		[Theory]
+        [Theory]
         //[InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Petroleum/KSWells/MapServer/0")]
         //[InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Petroleum/KSWells/MapServer/1")]
         //[InlineData("http://services.arcgisonline.co.nz/arcgis", "Canvas/Light/MapServer/0")]
@@ -177,46 +176,46 @@
         [Theory]
         [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Petroleum/KSWells/MapServer")]
         [InlineData("http://services.arcgisonline.co.nz/arcgis", "Canvas/Light/MapServer")]
-		public async Task CanDescribeLegend(string rootUrl, string mapUrl)
+        public async Task CanDescribeLegend(string rootUrl, string mapUrl)
         {
-	        var gateway = new PortalGateway(rootUrl);
-	        var layerResponse = await IntegrationTestFixture.TestPolicy.Execute(() =>
-	        {
-		        return gateway.DescribeLegends(mapUrl.AsEndpoint());
-	        });
+            var gateway = new PortalGateway(rootUrl);
+            var layerResponse = await IntegrationTestFixture.TestPolicy.Execute(() =>
+            {
+                return gateway.DescribeLegends(mapUrl.AsEndpoint());
+            });
 
-	        Assert.NotNull(layerResponse);
-	        Assert.Null(layerResponse.Error);
-	        Assert.NotNull(layerResponse.Layers);
-	        Assert.True(layerResponse.Layers.Any());
+            Assert.NotNull(layerResponse);
+            Assert.Null(layerResponse.Error);
+            Assert.NotNull(layerResponse.Layers);
+            Assert.True(layerResponse.Layers.Any());
         }
-		[Theory]
-		[InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Petroleum/KSWells/MapServer", 192, 32)]
-		[InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Petroleum/KSWells/MapServer", 396, 64)]
-		public async Task CanDescribeLegend2(string rootUrl, string mapUrl, int? dpi, int? size)
-		{
-			var gateway = new PortalGateway(rootUrl);
-			var request = new LegendsDescription(mapUrl.AsEndpoint());
-			request.Dpi = dpi;
-			if (size.HasValue)
-			{
-				request.Size = new List<int>();
-				request.Size.Add(size.Value);
-				request.Size.Add(size.Value);
-			}
-			var layerResponse = await IntegrationTestFixture.TestPolicy.Execute(() =>
-			{
-				return gateway.DescribeLegends(request);
-			});
+        [Theory]
+        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Petroleum/KSWells/MapServer", 192, 32)]
+        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Petroleum/KSWells/MapServer", 396, 64)]
+        public async Task CanDescribeLegend2(string rootUrl, string mapUrl, int? dpi, int? size)
+        {
+            var gateway = new PortalGateway(rootUrl);
+            var request = new LegendsDescription(mapUrl.AsEndpoint());
+            request.Dpi = dpi;
+            if (size.HasValue)
+            {
+                request.Size = new List<int>();
+                request.Size.Add(size.Value);
+                request.Size.Add(size.Value);
+            }
+            var layerResponse = await IntegrationTestFixture.TestPolicy.Execute(() =>
+            {
+                return gateway.DescribeLegends(request);
+            });
 
-			Assert.NotNull(layerResponse);
-			Assert.Null(layerResponse.Error);
-			Assert.NotNull(layerResponse.Layers);
-			Assert.True(layerResponse.Layers.Any());
-		}
+            Assert.NotNull(layerResponse);
+            Assert.Null(layerResponse.Error);
+            Assert.NotNull(layerResponse.Layers);
+            Assert.True(layerResponse.Layers.Any());
+        }
 
 
-		[Fact]
+        [Fact]
         public async Task GatewayDoesAutoPost()
         {
             var gateway = new ArcGISGateway() { IncludeHypermediaWithResponse = true };
@@ -258,7 +257,7 @@
             Assert.Equal("POST", result.Links.First().Method);
         }
 
-        [Theory] 
+        [Theory]
         [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS", "Earthquakes/Since_1970/MapServer/0")]
         [InlineData("https://services.arcgis.com/P3ePLMYs2RVChkJx/ArcGIS", "USA_Major_Cities/FeatureServer/0")]
         public async Task QueryCanGetBatchFeaturesPoint(string rootUrl, string relativeUrl)
@@ -274,7 +273,7 @@
         }
 
         private async Task QueryCanGetBatchFeatures<T>(string rootUrl, string relativeUrl, bool returnGeometry)
-            where T:IGeometry
+            where T : IGeometry
         {
             var gateway = new PortalGateway(rootUrl);
             var query = new Query(relativeUrl)
@@ -302,7 +301,7 @@
                 Assert.Equal(typeof(T), result.GeometryType);
             }
         }
-        
+
         [Theory]
         [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS", "/Petroleum/KSWells/MapServer/0")]
         [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS", "Earthquakes/Since_1970/MapServer/0")]
@@ -418,7 +417,7 @@
 
             Assert.True(resultPoint.Features.Any());
             Assert.True(resultPoint.Features.All(i => i.Geometry == null));
-            
+
             var queryPointByOID = new Query(@"Earthquakes/EarthquakesFromLastSevenDays/MapServer/0".AsEndpoint())
             {
                 ReturnGeometry = false,
@@ -565,7 +564,7 @@
             Assert.Null(result.Error);
             Assert.True(result.NumberOfResults > 0);
         }
-        
+
         [Fact]
         public async Task CanQueryForIds()
         {

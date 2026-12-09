@@ -1,0 +1,21 @@
+# EditorConfig helps maintain consistent coding styles across editors.
+# https://editorconfig.org
+
+root = true
+
+[*]
+indent_style = space
+indent_size = 4
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+[*.{json,yml,yaml,xml,csproj,props,targets,config,nuspec}]
+indent_size = 2
+
+[*.md]
+trim_trailing_whitespace = false
+
+[*.{cs,csx}]
+# 'using' directives are placed inside the namespace throughout this codebase.
+csharp_using_directive_placement = inside_namespace:suggestion
+dotnet_sort_system_directives_first = true

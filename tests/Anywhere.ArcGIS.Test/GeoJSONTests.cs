@@ -1,7 +1,7 @@
-﻿using Anywhere.ArcGIS.Common;
+﻿using System.Linq;
+using Anywhere.ArcGIS.Common;
 using Anywhere.ArcGIS.GeoJson;
 using Newtonsoft.Json;
-using System.Linq;
 using Xunit;
 
 namespace Anywhere.ArcGIS.Test

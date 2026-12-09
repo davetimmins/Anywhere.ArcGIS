@@ -1,8 +1,8 @@
-﻿using Anywhere.ArcGIS.Common;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.Serialization;
+using Anywhere.ArcGIS.Common;
 
 namespace Anywhere.ArcGIS.GeoJson
 {

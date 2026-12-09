@@ -1,28 +1,29 @@
 ﻿namespace Anywhere.ArcGIS
 {
-    using Common;
-    using Logging;
-    using Operation;
     using System;
     using System.Collections.Generic;
     using System.IO;
     using System.Linq;
     using System.Net.Http;
-    using System.Net.Http.Headers;
+    using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
+    using Common;
+    using Microsoft.Extensions.Logging;
+    using Operation;
 
     /// <summary>
     /// ArcGIS Server gateway base. Contains code to make HTTP(S) calls and operations available to all gateway types
     /// </summary>
     public class PortalGatewayBase : IPortalGateway, IDisposable
     {
-        internal const string AGOPortalUrl = "https://www.arcgis.com/sharing/rest/";
+        internal const string AGOPortalUrl = "https://www.arcgis.com/";
         protected const string GeometryServerUrlRelative = "/Utilities/Geometry/GeometryServer";
         protected const string GeometryServerUrl = "https://utility.arcgisonline.com/arcgis/rest/services/Geometry/GeometryServer";
         HttpClient _httpClient;
+        readonly bool _ownsHttpClient;
         protected IEndpoint GeometryServiceIEndpoint;
-        readonly ILog _logger;
+        readonly ILogger _logger;
 
         /// <summary>
         /// Create a new <see cref="PortalGatewayBase"/> using the default token service as discovered using the Info operation for the server
@@ -44,14 +45,15 @@
                 throw new ArgumentNullException(nameof(rootUrl), "rootUrl is null.");
             }
 
-            var gateway = new PortalGateway(rootUrl, serializer: serializer, httpClientFunc: httpClientFunc);
+            using var gateway = new PortalGateway(rootUrl, serializer: serializer, httpClientFunc: httpClientFunc);
             var info = await gateway.Info(ct);
 
             if (info == null)
             {
-                throw new Exception($"Unable to get ArcGIS Server information for {gateway.RootUrl}. Check the ArcGIS Server URL and try again.");
+                throw new ArcGISException($"Unable to get ArcGIS Server information for {gateway.RootUrl}. Check the ArcGIS Server URL and try again.");
             }
 
+#pragma warning disable IDISP001 // ownership of the token provider is transferred to the gateway returned below
             ITokenProvider tokenProvider = null;
             if (!string.IsNullOrWhiteSpace(info.OwningSystemUrl) && (info.OwningSystemUrl.StartsWith("http://www.arcgis.com", StringComparison.OrdinalIgnoreCase) || info.OwningSystemUrl.StartsWith("https://www.arcgis.com", StringComparison.OrdinalIgnoreCase)))
             {
@@ -77,6 +79,7 @@
                     }
                 }
             }
+#pragma warning restore IDISP001
 
             return new PortalGatewayBase(
                 rootUrl,
@@ -93,10 +96,10 @@
         /// <param name="tokenProvider">Provide access to a token for secure resources</param>
         /// <param name="httpClientFunc">Function that resolves to a HTTP client used to send requests</param>
         public PortalGatewayBase(string rootUrl, ISerializer serializer = null, ITokenProvider tokenProvider = null, Func<HttpClient> httpClientFunc = null)
-            : this(() => LogProvider.For<PortalGatewayBase>(), rootUrl, serializer, tokenProvider, httpClientFunc)
+            : this((ILogger)null, rootUrl, serializer, tokenProvider, httpClientFunc)
         { }
 
-        internal PortalGatewayBase(Func<ILog> log, string rootUrl, ISerializer serializer = null, ITokenProvider tokenProvider = null, Func<HttpClient> httpClientFunc = null)
+        internal PortalGatewayBase(ILogger logger, string rootUrl, ISerializer serializer = null, ITokenProvider tokenProvider = null, Func<HttpClient> httpClientFunc = null)
         {
             if (string.IsNullOrWhiteSpace(rootUrl))
             {
@@ -108,16 +111,12 @@
             Serializer = serializer ?? SerializerFactory.Get();
 
             var httpFunc = httpClientFunc ?? HttpClientFactory.Get;
+            _ownsHttpClient = httpClientFunc == null;
             _httpClient = httpFunc();
             MaximumGetRequestLength = 2047;
 
-            _logger = log() ?? LogProvider.For<PortalGatewayBase>();
-            _logger.DebugFormat("Created new gateway for {0}", RootUrl);
-        }
-
-        ~PortalGatewayBase()
-        {
-            Dispose(false);
+            _logger = logger ?? ArcGISLogging.For<PortalGatewayBase>();
+            _logger.LogDebug("Created new gateway for {RootUrl}", RootUrl);
         }
 
         protected virtual void Dispose(bool disposing)
@@ -126,7 +125,12 @@
             {
                 if (_httpClient != null)
                 {
-                    _httpClient.Dispose();
+                    // Only dispose clients this library created; caller-supplied clients are
+                    // owned by the caller and may be shared across gateways.
+                    if (_ownsHttpClient)
+                    {
+                        _httpClient.Dispose();
+                    }
                     _httpClient = null;
                 }
             }
@@ -135,7 +139,6 @@
         public void Dispose()
         {
             Dispose(true);
-            GC.SuppressFinalize(this);
         }
 
         public bool CancelPendingRequests { get; set; }
@@ -283,55 +286,100 @@
         public virtual async Task<QueryResponse<T>> BatchQuery<T>(Query queryOptions, CancellationToken ct = default(CancellationToken))
             where T : IGeometry
         {
-            var result = await Get<QueryResponse<T>, Query>(queryOptions, ct);
-
-            if (result != null && result.Error == null && result.Features != null && result.Features.Any() && result.ExceededTransferLimit.HasValue && result.ExceededTransferLimit.Value == true)
+            if (queryOptions == null)
             {
-                // need to get the remaining data since we went over the limit
-                var endpoint = queryOptions.Endpoint.RelativeUrl.Replace($"/{Operations.Query}", "").AsEndpoint();
-                var layerDesc = await DescribeLayer(endpoint, ct);
-                var batchSize = result.Features.Count();
+                throw new ArgumentNullException(nameof(queryOptions));
+            }
+
+            var result = await Get<QueryResponse<T>, Query>(queryOptions, ct).ConfigureAwait(false);
+
+            if (result == null || result.Error != null || result.Features == null || !result.Features.Any()
+                || result.ExceededTransferLimit != true)
+            {
+                return result;
+            }
+
+            // need to get the remaining data since we went over the limit
+            var endpoint = queryOptions.Endpoint.RelativeUrl.Replace($"/{Operations.Query}", "").AsEndpoint();
+            var layerDesc = await DescribeLayer(endpoint, ct).ConfigureAwait(false);
+            var batchSize = result.Features.Count();
+            var features = new List<Feature<T>>(result.Features);
+
+            // if pagination isn't supported, need to track objectids returned
+            var originalWhere = queryOptions.Where;
+            var originalOffset = queryOptions.ResultOffset;
+            var originalRecordCount = queryOptions.ResultRecordCount;
+
+            var oidField = layerDesc?.ObjectIdField;
+            if (string.IsNullOrEmpty(oidField))
+            {
+                oidField = layerDesc?.Fields?.FirstOrDefault(a => a.Type == FieldDataTypes.EsriOID)?.Name;
+            }
+
+            var supportsPagination = layerDesc?.AdvancedQueryCapabilities?.SupportsPagination == true;
+            var oidList = new HashSet<string>(result.Features.Select(x => x.ObjectID.ToString()), StringComparer.Ordinal);
+
+            try
+            {
                 var loop = 1;
-                var exceeded = true;
 
-                // if pagination isn't supported, need to track objectids returned
-                var originalWhere = queryOptions.Where;
-                var oidField = layerDesc.ObjectIdField ?? layerDesc.Fields.Where(a => a.Type == FieldDataTypes.EsriOID).Select(a => a.Name).First();
-                var oidList = result.Features.Select(x => x.ObjectID.ToString());
-
-                while (exceeded == true)
+                while (true)
                 {
-                    _logger.InfoFormat("Exceeded query transfer limit (found {0}), batching query for {1} - loop {2}", batchSize, queryOptions.RelativeUrl, loop);
-                    var innerQueryOptions = queryOptions;
-                    if (layerDesc.AdvancedQueryCapabilities.SupportsPagination)
+                    _logger.LogInformation("Exceeded query transfer limit (found {BatchSize}), batching query for {Url} - loop {Loop}", batchSize, queryOptions.RelativeUrl, loop);
+
+                    if (supportsPagination)
                     {
                         // use Pagination
-                        innerQueryOptions.ResultOffset = batchSize * loop;
-                        innerQueryOptions.ResultRecordCount = batchSize;
+                        queryOptions.Where = originalWhere;
+                        queryOptions.ResultOffset = batchSize * loop;
+                        queryOptions.ResultRecordCount = batchSize;
                     }
                     else
                     {
                         // use list of OIDs to exclude
-                        innerQueryOptions.Where = $"({originalWhere}) AND ({oidField} not in ({string.Join(",", oidList)}))";
+                        if (string.IsNullOrEmpty(oidField))
+                        {
+                            _logger.LogWarning("Cannot batch query for {Url} because the layer does not expose an object id field.", queryOptions.RelativeUrl);
+                            break;
+                        }
+
+                        queryOptions.Where = $"({originalWhere}) AND ({oidField} not in ({string.Join(",", oidList)}))";
+                        queryOptions.ResultOffset = originalOffset;
+                        queryOptions.ResultRecordCount = originalRecordCount;
                     }
+
                     var innerResult = await Get<QueryResponse<T>, Query>(queryOptions, ct).ConfigureAwait(false);
 
-                    if (innerResult != null && innerResult.Error == null && innerResult.Features != null && innerResult.Features.Any())
+                    if (innerResult == null || innerResult.Error != null || innerResult.Features == null || !innerResult.Features.Any())
                     {
-                        oidList = oidList.Concat(innerResult.Features.Select(x => x.ObjectID.ToString()));
-                        result.Features = result.Features.Concat(innerResult.Features);
-                        exceeded = result.ExceededTransferLimit.HasValue
-                            && innerResult.ExceededTransferLimit.HasValue
-                            && innerResult.ExceededTransferLimit.Value;
+                        break;
                     }
-                    else
+
+                    var innerFeatures = innerResult.Features.ToList();
+                    features.AddRange(innerFeatures);
+
+                    foreach (var feature in innerFeatures)
                     {
-                        exceeded = false;
+                        oidList.Add(feature.ObjectID.ToString());
+                    }
+
+                    if (innerResult.ExceededTransferLimit != true || innerFeatures.Count < batchSize)
+                    {
+                        break;
                     }
 
                     loop++;
                 }
             }
+            finally
+            {
+                // BatchQuery is a read helper; never leave the caller's query mutated by pagination.
+                queryOptions.Where = originalWhere;
+                queryOptions.ResultOffset = originalOffset;
+                queryOptions.ResultRecordCount = originalRecordCount;
+            }
+
+            result.Features = features;
 
             return result;
         }
@@ -531,17 +579,23 @@
                 throw new ArgumentNullException(nameof(documentLocation));
             }
 
-            var response = await _httpClient.GetAsync(attachment.Url);
+            using var response = await _httpClient.GetAsync(attachment.Url);
             response.EnsureSuccessStatusCode();
             await response.Content.LoadIntoBufferAsync();
 
-            var fileInfo = new FileInfo(Path.Combine(documentLocation, attachment.SafeFileName));
+            var safeFileName = SanitizeFileName(attachment.Name);
+            if (string.IsNullOrEmpty(safeFileName))
+            {
+                safeFileName = Guid.NewGuid().ToString();
+            }
+
+            var fileInfo = new FileInfo(Path.Combine(documentLocation, safeFileName));
 
             // check that the file doesn't already exist
             int i = 1;
             while (fileInfo.Exists)
             {
-                fileInfo = new FileInfo(Path.Combine(documentLocation, $"rev-{i}-{attachment.SafeFileName}"));
+                fileInfo = new FileInfo(Path.Combine(documentLocation, $"rev-{i}-{safeFileName}"));
                 i++;
             }
 
@@ -550,7 +604,7 @@
                 await response.Content.CopyToAsync(fileStream);
             }
 
-            _logger.DebugFormat("Saved attachment to {0}.", fileInfo.FullName);
+            _logger.LogDebug("Saved attachment to {Path}.", fileInfo.FullName);
 
             return new FileInfo(fileInfo.FullName);
         }
@@ -660,18 +714,27 @@
                 fileName = Guid.NewGuid().ToString();
             }
 
-            var response = await _httpClient.GetAsync(exportMapResponse.ImageUrl);
+            using var response = await _httpClient.GetAsync(exportMapResponse.ImageUrl);
             response.EnsureSuccessStatusCode();
             await response.Content.LoadIntoBufferAsync();
 
-            var fileInfo = new FileInfo(Path.Combine(folderLocation, $"{fileName}.{exportMapResponse.ImageFormat}"));
+            var safeFileName = SanitizeFileName(fileName);
+            if (string.IsNullOrEmpty(safeFileName))
+            {
+                safeFileName = Guid.NewGuid().ToString();
+            }
+
+            var extension = SanitizeFileName(exportMapResponse.ImageFormat);
+            var fullFileName = string.IsNullOrEmpty(extension) ? safeFileName : $"{safeFileName}.{extension}";
+
+            var fileInfo = new FileInfo(Path.Combine(folderLocation, fullFileName));
 
             using (var fileStream = new FileStream(fileInfo.FullName, FileMode.Create, FileAccess.Write, FileShare.None))
             {
                 await response.Content.CopyToAsync(fileStream);
             }
 
-            _logger.DebugFormat("Saved export map response to {0}.", fileInfo.FullName);
+            _logger.LogDebug("Saved export map response to {Path}.", fileInfo.FullName);
 
             return new FileInfo(fileInfo.FullName);
         }
@@ -689,6 +752,58 @@
                 throw new HttpRequestException(string.Format("Not a valid url for referrer: {0}", referrer));
             }
             _httpClient.DefaultRequestHeaders.Referrer = referer;
+        }
+
+        static string RedactToken(string url)
+        {
+            if (string.IsNullOrEmpty(url))
+            {
+                return url;
+            }
+
+            return System.Text.RegularExpressions.Regex.Replace(
+                url,
+                @"(token=)[^&]*",
+                "$1***",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+        }
+
+        /// <summary>
+        /// Removes directory components and invalid characters from a file name so that it can be safely
+        /// combined with a target directory without escaping it.
+        /// </summary>
+        /// <param name="fileName">The untrusted file name.</param>
+        /// <returns>A safe file name, or an empty string if nothing usable remains.</returns>
+        internal static string SanitizeFileName(string fileName)
+        {
+            if (string.IsNullOrWhiteSpace(fileName))
+            {
+                return string.Empty;
+            }
+
+            // Treat both slash styles as separators so path traversal is stripped on every platform.
+            var lastSeparator = fileName.LastIndexOfAny(new[] { '/', '\\' });
+            var name = lastSeparator >= 0 ? fileName.Substring(lastSeparator + 1) : fileName;
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                return string.Empty;
+            }
+
+            var invalidChars = Path.GetInvalidFileNameChars();
+            var builder = new StringBuilder(name.Length);
+            foreach (var c in name)
+            {
+                builder.Append(Array.IndexOf(invalidChars, c) >= 0 ? '_' : c);
+            }
+
+            // Windows disallows names that are only dots or end in a dot/space.
+            var sanitized = builder.ToString().Trim().TrimEnd('.');
+            if (string.IsNullOrEmpty(sanitized) || sanitized == "." || sanitized == "..")
+            {
+                return string.Empty;
+            }
+
+            return sanitized;
         }
 
         protected async Task<T> Get<T, TRequest>(TRequest requestObject, CancellationToken ct)
@@ -723,28 +838,27 @@
             {
                 url += (url.Contains("?") ? "&" : "?") + "token=" + token.Value;
                 requestObject.Token = token.Value;
-                _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(token.Value);
                 if (token.AlwaysUseSsl)
                 {
                     url = url.Replace("http:", "https:");
                 }
             }
-            
+
             if (url.Length > MaximumGetRequestLength)
             {
-                _logger.DebugFormat("Url length {0} is greater than maximum configured {1}, switching to POST.", url.Length, MaximumGetRequestLength);
+                _logger.LogDebug("Url length {Length} is greater than maximum configured {MaxLength}, switching to POST.", url.Length, MaximumGetRequestLength);
                 return await Post<T, TRequest>(requestObject, ct).ConfigureAwait(false);
             }
-            
+
             bool validUrl = Uri.TryCreate(url, UriKind.Absolute, out Uri uri);
             if (!validUrl)
             {
                 throw new HttpRequestException(string.Format("Not a valid url: {0}", url));
             }
 
-           
 
-            _logger.DebugFormat("GET {0}", uri.AbsoluteUri);
+
+            _logger.LogDebug("GET {Url}", RedactToken(uri.AbsoluteUri));
             requestObject.BeforeRequest?.Invoke();
 
             if (CancelPendingRequests)
@@ -755,14 +869,14 @@
             string resultString = string.Empty;
             try
             {
-                HttpResponseMessage response = await _httpClient.GetAsync(uri, ct).ConfigureAwait(false);
+                using var response = await _httpClient.GetAsync(uri, ct).ConfigureAwait(false);
                 response.EnsureSuccessStatusCode();
 
                 resultString = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
             }
             catch (TaskCanceledException tce)
             {
-                _logger.WarnException("GET cancelled (exception swallowed)", tce);
+                _logger.LogWarning(tce, "GET cancelled (exception swallowed)");
                 return default(T);
             }
 
@@ -823,7 +937,6 @@
             if (!parameters.ContainsKey("token") && token != null && !string.IsNullOrWhiteSpace(token.Value))
             {
                 parameters.Add("token", token.Value);
-                _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(token.Value);
                 if (token.AlwaysUseSsl)
                 {
                     url = url.Replace("http:", "https:");
@@ -837,13 +950,15 @@
             }
             catch (FormatException fex)
             {
-                _logger.WarnException("POST format exception (exception swallowed)", fex);
+                _logger.LogWarning(fex, "POST format exception (exception swallowed)");
+#pragma warning disable IDISP001 // disposed via the 'content' local in the finally block below
                 var tempContent = new MultipartFormDataContent();
                 foreach (var keyValuePair in parameters)
                 {
                     tempContent.Add(new StringContent(keyValuePair.Value), keyValuePair.Key);
                 }
                 content = tempContent;
+#pragma warning restore IDISP001
             }
 
             if (CancelPendingRequests)
@@ -856,20 +971,24 @@
             {
                 throw new HttpRequestException(string.Format("Not a valid url: {0}", url));
             }
-            _logger.DebugFormat("POST {0}", uri.AbsoluteUri);
+            _logger.LogDebug("POST {Url}", RedactToken(uri.AbsoluteUri));
 
             string resultString = string.Empty;
             try
             {
-                HttpResponseMessage response = await _httpClient.PostAsync(uri, content, ct).ConfigureAwait(false);
+                using var response = await _httpClient.PostAsync(uri, content, ct).ConfigureAwait(false);
                 response.EnsureSuccessStatusCode();
 
                 resultString = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
             }
             catch (TaskCanceledException tce)
             {
-                _logger.WarnException("POST cancelled (exception swallowed)", tce);
+                _logger.LogWarning(tce, "POST cancelled (exception swallowed)");
                 return default(T);
+            }
+            finally
+            {
+                content?.Dispose();
             }
 
             var result = Serializer.AsPortalResponse<T>(resultString);

@@ -1,5 +1,5 @@
-﻿using Anywhere.ArcGIS.Common;
-using System;
+﻿using System;
+using Anywhere.ArcGIS.Common;
 using Xunit;
 
 namespace ArcGIS.Test
@@ -217,7 +217,7 @@ namespace ArcGIS.Test
             Assert.Equal(Guid.Empty, feature.GlobalID);
         }
 
-        [Theory]    
+        [Theory]
         [InlineData("dfds", 3443)]
         [InlineData("blahblah", 34.3)]
         [InlineData("Global_id", "ewe")]
@@ -239,6 +239,103 @@ namespace ArcGIS.Test
             var feature = new Feature<Point>();
 
             Assert.Equal(Guid.Empty, feature.GlobalID);
+        }
+
+        [Fact]
+        public void EqualFeaturesHaveEqualHashCodes()
+        {
+            var feature1 = new Feature<Point>
+            {
+                Geometry = new Point { X = 50.342, Y = -30.331, SpatialReference = SpatialReference.WGS84 }
+            };
+            feature1.Attributes.Add("random", "rtcxbvbx");
+            feature1.Attributes.Add("something", 45445);
+
+            var feature2 = new Feature<Point>
+            {
+                Geometry = new Point { X = 50.342, Y = -30.331, SpatialReference = SpatialReference.WGS84 }
+            };
+            // Add attributes in a different order to prove the hash is order independent.
+            feature2.Attributes.Add("something", 45445);
+            feature2.Attributes.Add("random", "rtcxbvbx");
+
+            Assert.Equal(feature1, feature2);
+            Assert.Equal(feature1.GetHashCode(), feature2.GetHashCode());
+        }
+
+        [Fact]
+        public void FeaturesWithNoAttributesAreEqual()
+        {
+            var feature1 = new Feature<Point> { Geometry = new Point { X = 1, Y = 2, SpatialReference = SpatialReference.WGS84 } };
+            var feature2 = new Feature<Point> { Geometry = new Point { X = 1, Y = 2, SpatialReference = SpatialReference.WGS84 } };
+
+            Assert.Equal(feature1, feature2);
+            Assert.Equal(feature1.GetHashCode(), feature2.GetHashCode());
+        }
+
+        [Fact]
+        public void ClonedPolylineIsIndependentOfOriginal()
+        {
+            var original = new Polyline
+            {
+                SpatialReference = SpatialReference.WGS84,
+                Paths = new PointCollectionList
+                {
+                    new PointCollection { new[] { 1.0, 2.0 }, new[] { 3.0, 4.0 } }
+                }
+            };
+
+            var clone = (Polyline)original.Clone();
+
+            Assert.NotSame(original.Paths, clone.Paths);
+            Assert.NotSame(original.Paths[0], clone.Paths[0]);
+
+            clone.Paths[0][0][0] = 99;
+
+            Assert.Equal(1.0, original.Paths[0][0][0]);
+            Assert.Equal(99, clone.Paths[0][0][0]);
+        }
+
+        [Fact]
+        public void ClonedPolygonIsIndependentOfOriginal()
+        {
+            var original = new Polygon
+            {
+                SpatialReference = SpatialReference.WGS84,
+                Rings = new PointCollectionList
+                {
+                    new PointCollection { new[] { 0.0, 0.0 }, new[] { 1.0, 0.0 }, new[] { 1.0, 1.0 } }
+                }
+            };
+
+            var clone = (Polygon)original.Clone();
+
+            Assert.NotSame(original.Rings, clone.Rings);
+            Assert.NotSame(original.Rings[0], clone.Rings[0]);
+
+            clone.Rings[0][0][1] = 42;
+
+            Assert.Equal(0.0, original.Rings[0][0][1]);
+            Assert.Equal(42, clone.Rings[0][0][1]);
+        }
+
+        [Fact]
+        public void ClonedMultiPointIsIndependentOfOriginal()
+        {
+            var original = new MultiPoint
+            {
+                SpatialReference = SpatialReference.WGS84,
+                Points = new PointCollection { new[] { 1.0, 2.0 }, new[] { 3.0, 4.0 } }
+            };
+
+            var clone = (MultiPoint)original.Clone();
+
+            Assert.NotSame(original.Points, clone.Points);
+
+            clone.Points[0][1] = 88;
+
+            Assert.Equal(2.0, original.Points[0][1]);
+            Assert.Equal(88, clone.Points[0][1]);
         }
     }
 }

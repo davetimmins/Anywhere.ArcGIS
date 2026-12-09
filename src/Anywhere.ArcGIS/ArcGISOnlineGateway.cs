@@ -1,11 +1,11 @@
 ﻿namespace Anywhere.ArcGIS
 {
-    using Common;
-    using Operation;
     using System;
     using System.Net.Http;
     using System.Threading;
     using System.Threading.Tasks;
+    using Common;
+    using Operation;
 
     /// <summary>
     /// ArcGIS Online gateway

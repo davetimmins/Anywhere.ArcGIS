@@ -1,13 +1,12 @@
 ﻿namespace Anywhere.ArcGIS.Test.Integration
 {
-    using Anywhere.ArcGIS;
-    using Anywhere.ArcGIS.Common;
-    using Anywhere.ArcGIS.Operation;
     using System.Collections.Generic;
     using System.Linq;
     using System.Threading.Tasks;
+    using Anywhere.ArcGIS;
+    using Anywhere.ArcGIS.Common;
+    using Anywhere.ArcGIS.Operation;
     using Xunit;
-    using Xunit.Abstractions;
 
     public class GeometryGatewayTests : IClassFixture<IntegrationTestFixture>
     {

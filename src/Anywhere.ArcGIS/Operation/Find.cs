@@ -1,7 +1,7 @@
-﻿using Anywhere.ArcGIS.Common;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Runtime.Serialization;
+using Anywhere.ArcGIS.Common;
 
 namespace Anywhere.ArcGIS.Operation
 {
@@ -19,6 +19,8 @@ namespace Anywhere.ArcGIS.Operation
         /// Represents a request for a find against a service resource
         /// </summary>
         /// <param name="endpoint">Resource to apply the query against</param>
+        /// <param name="beforeRequest">Optional callback invoked before the request is sent.</param>
+        /// <param name="afterRequest">Optional callback invoked with the raw response after the request completes.</param>
         public Find(ArcGISServerEndpoint endpoint, Action beforeRequest = null, Action<string> afterRequest = null)
             : base(endpoint.RelativeUrl.Trim('/') + "/" + Operations.Find, beforeRequest, afterRequest)
         {

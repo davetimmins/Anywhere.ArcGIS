@@ -1,8 +1,8 @@
-﻿using Anywhere.ArcGIS.Common;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.Serialization;
+using Anywhere.ArcGIS.Common;
 
 namespace Anywhere.ArcGIS.Operation
 {
@@ -35,6 +35,8 @@ namespace Anywhere.ArcGIS.Operation
         /// SSearch against ArcGISOnline / Portal
         /// </summary>
         /// <param name="query">The search query to execute</param>
+        /// <param name="beforeRequest">Optional callback invoked before the request is sent.</param>
+        /// <param name="afterRequest">Optional callback invoked with the raw response after the request completes.</param>
         public SearchArcGISOnline(string query, Action beforeRequest = null, Action<string> afterRequest = null)
             : base(new ArcGISOnlineEndpoint(Operations.ArcGISOnlineSearch), beforeRequest, afterRequest)
         {

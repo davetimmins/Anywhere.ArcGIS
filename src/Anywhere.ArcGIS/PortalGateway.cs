@@ -1,14 +1,14 @@
 ﻿namespace Anywhere.ArcGIS
 {
-    using Anywhere.ArcGIS.Common;
-    using Anywhere.ArcGIS.Operation;
-    using Anywhere.ArcGIS.Operation.Admin;
     using System;
     using System.Collections.Generic;
     using System.Linq;
     using System.Net.Http;
     using System.Threading;
     using System.Threading.Tasks;
+    using Anywhere.ArcGIS.Common;
+    using Anywhere.ArcGIS.Operation;
+    using Anywhere.ArcGIS.Operation.Admin;
 
     /// <summary>
     /// ArcGIS Server gateway
@@ -35,14 +35,15 @@
                 throw new ArgumentNullException(nameof(rootUrl), "rootUrl is null.");
             }
 
-            var gateway = new PortalGateway(rootUrl, serializer: serializer, httpClientFunc: httpClientFunc);
+            using var gateway = new PortalGateway(rootUrl, serializer: serializer, httpClientFunc: httpClientFunc);
             var info = await gateway.Info(ct);
 
             if (info == null)
             {
-                throw new Exception($"Unable to get ArcGIS Server information for {gateway.RootUrl}. Check the ArcGIS Server URL and try again.");
+                throw new ArcGISException($"Unable to get ArcGIS Server information for {gateway.RootUrl}. Check the ArcGIS Server URL and try again.");
             }
 
+#pragma warning disable IDISP001 // ownership of the token provider is transferred to the gateway returned below
             ITokenProvider tokenProvider = null;
             if (!string.IsNullOrWhiteSpace(info.OwningSystemUrl) && (info.OwningSystemUrl.StartsWith("http://www.arcgis.com", StringComparison.OrdinalIgnoreCase) || info.OwningSystemUrl.StartsWith("https://www.arcgis.com", StringComparison.OrdinalIgnoreCase)))
             {
@@ -59,7 +60,7 @@
                             info.AuthenticationInfo.TokenServicesUrl.Replace("/generateToken", ""),
                             gateway.RootUrl,
                             referer: info.AuthenticationInfo.TokenServicesUrl.Replace("/sharing/rest/generateToken", "/rest"),
-                            serializer: serializer, 
+                            serializer: serializer,
                             httpClientFunc: httpClientFunc);
                     }
                     else
@@ -68,6 +69,7 @@
                     }
                 }
             }
+#pragma warning restore IDISP001
 
             return new PortalGateway(
                 rootUrl,
@@ -84,7 +86,7 @@
             : this(rootUrl, serializer,
             (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
                 ? null
-                : new TokenProvider(rootUrl, username, password, serializer),
+                : new TokenProvider(rootUrl, username, password, serializer, httpClientFunc: httpClientFunc),
             httpClientFunc)
         { }
 
@@ -172,7 +174,8 @@
                         return result;
                     }
 
-                    result.AddRange(await DescribeEndpoint(new ArcGISServerOperation((operation.Endpoint.RelativeUrl + folder).AsEndpoint()), ct).ConfigureAwait(false));
+                    var relativeUrl = operation.Endpoint.RelativeUrl.TrimEnd('/') + "/" + folder;
+                    result.AddRange(await DescribeEndpoint(new ArcGISServerOperation(relativeUrl.AsEndpoint()), ct).ConfigureAwait(false));
                 }
             }
 
@@ -196,7 +199,7 @@
             {
                 throw new ArgumentNullException(nameof(siteDescription.Services));
             }
-          
+
             return DescribeServices(siteDescription.Services.ToList(), ct);
         }
 
@@ -332,7 +335,7 @@
         /// <param name="ct">Optional cancellation token to cancel pending request</param>
         /// <returns></returns>
         public virtual Task<SingleInputGeocodeResponse> Geocode(SingleInputGeocode geocode, CancellationToken ct = default(CancellationToken))
-        {            
+        {
             return Get<SingleInputGeocodeResponse, SingleInputGeocode>(geocode, ct);
         }
 

@@ -1,8 +1,9 @@
 ﻿namespace ArcGIS.Test
 {
+    using System;
     using Anywhere.ArcGIS;
     using Anywhere.ArcGIS.Common;
-    using System;
+    using Anywhere.ArcGIS.Operation;
     using Xunit;
 
     public class EndpointTests
@@ -89,6 +90,44 @@
 
             endpoint = relativeUrl.AsAdminEndpoint();
             Assert.Equal("admin/" + relativeUrl, endpoint.RelativeUrl);
+        }
+
+        [Fact]
+        public void ArcGISOnlineSearchBuildsCorrectAbsoluteUrl()
+        {
+            using (var gateway = new ArcGISOnlineGateway())
+            {
+                Assert.Equal("https://www.arcgis.com/", gateway.RootUrl);
+
+                var url = new ArcGISOnlineEndpoint("search").BuildAbsoluteUrl(gateway.RootUrl);
+                Assert.Equal("https://www.arcgis.com/sharing/rest/search", url);
+            }
+        }
+
+        [Fact]
+        public void ServiceDescriptionDetailsNullThrowsArgumentNullException()
+        {
+            Assert.Throws<ArgumentNullException>(() => new ServiceDescriptionDetails((ServiceDescription)null));
+        }
+
+        [Fact]
+        public void ExtentUnionToleratesNullSpatialReference()
+        {
+            var first = new Extent { XMin = 0, YMin = 0, XMax = 1, YMax = 1 };
+            var second = new Extent { XMin = 0, YMin = 0, XMax = 2, YMax = 2 };
+
+            var union = first.Union(second);
+
+            Assert.Equal(2, union.XMax);
+        }
+
+        [Fact]
+        public void UnknownGeometryTypeDoesNotThrow()
+        {
+            var response = new QueryResponse<Point> { GeometryTypeString = "esriGeometryUnknown" };
+            Assert.Null(response.GeometryType);
+
+            Assert.Equal(GeometryTypes.Envelope, GeometryTypes.ToTypeName(typeof(string)));
         }
     }
 }

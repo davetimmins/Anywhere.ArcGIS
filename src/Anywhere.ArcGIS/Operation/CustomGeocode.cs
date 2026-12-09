@@ -1,7 +1,7 @@
-﻿using Anywhere.ArcGIS.Common;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Runtime.Serialization;
+using Anywhere.ArcGIS.Common;
 
 namespace Anywhere.ArcGIS.Operation
 {
@@ -51,7 +51,7 @@ namespace Anywhere.ArcGIS.Operation
         [DataMember(Name = "outFields")]
         public string OutFieldsValue { get { return OutFields == null ? string.Empty : string.Join(",", OutFields); } }
     }
-    
+
     [DataContract]
     public class SingleInputCustomGeocodeResponse<T> : PortalResponse where T : IGeometry
     {
@@ -61,7 +61,7 @@ namespace Anywhere.ArcGIS.Operation
         [DataMember(Name = "candidates")]
         public Candidate<T>[] Candidates { get; set; }
     }
-    
+
     [DataContract]
     public class Candidate<T> where T : IGeometry
     {

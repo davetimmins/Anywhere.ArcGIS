@@ -2,39 +2,54 @@
 
   <PropertyGroup>
     <TargetFramework>netstandard2.1</TargetFramework>
-    <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Authors>Dave Timmins</Authors>
     <Company>Dave Timmins</Company>
     <Title>Anywhere.ArcGIS</Title>
     <Description>Operations and data types used with the ArcGIS REST API.</Description>
     <Summary>Operations and data types used with the ArcGIS REST API.</Summary>
-    <Copyright>Copyright Dave Timmins (c) 2018. All rights reserved.</Copyright>
-    <PackageLicenseUrl></PackageLicenseUrl>
+    <Copyright>Copyright Dave Timmins (c) 2018-2026. All rights reserved.</Copyright>
     <PackageProjectUrl>https://github.com/davetimmins/Anywhere.ArcGIS</PackageProjectUrl>
-    <PackageIconUrl>https://raw.githubusercontent.com/davetimmins/Anywhere.ArcGIS/master/logo.png</PackageIconUrl>
+    <PackageIcon>logo.png</PackageIcon>
+    <PackageReadmeFile>NUGET-DOC.md</PackageReadmeFile>
+    <PackageReleaseNotes>See https://github.com/davetimmins/Anywhere.ArcGIS/releases for release notes.</PackageReleaseNotes>
     <RepositoryUrl>https://github.com/davetimmins/Anywhere.ArcGIS</RepositoryUrl>
     <RepositoryType>git</RepositoryType>
     <PackageTags>ArcGIS ArcGISServer ArcGISOnline Esri REST netstandard anywhere GIS Mapping Map Location GeoLocation OAuth</PackageTags>
     <Version>2.0.2</Version>
     <PackageLicenseFile>LICENSE</PackageLicenseFile>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <EmbedUntrackedSources>true</EmbedUntrackedSources>
+    <!-- Publish a companion .snupkg so consumers can step into the source via SourceLink. -->
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <!-- Fail the build if the produced package violates compatibility rules (e.g. missing framework). -->
+    <EnablePackageValidation>true</EnablePackageValidation>
+    <_HasGitRepo Condition="Exists('$(MSBuildThisFileDirectory)..\..\.git')">true</_HasGitRepo>
+    <_HasGitRepo Condition="'$(_HasGitRepo)' == ''">false</_HasGitRepo>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <!-- Many public members are not documented yet; documentation is being added incrementally. -->
+    <NoWarn>$(NoWarn);1591</NoWarn>
+    <UserSecretsId>4e3955fa-303c-45b8-bf51-10939089eb68</UserSecretsId>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|AnyCPU'">
-    <NoWarn>1701;1702;1705;UseAsyncSuffix</NoWarn>
+    <NoWarn>$(NoWarn);1701;1702;1705;UseAsyncSuffix</NoWarn>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="LibLog" Version="5.0.8">
-      <PrivateAssets>all</PrivateAssets>
-      <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
-    </PackageReference>
-    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.1" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.4" />
   </ItemGroup>
 
   <ItemGroup>
-    <PackageReference Include="SourceLink.Create.GitHub" Version="2.8.3" PrivateAssets="All" />
-    <DotNetCliToolReference Include="dotnet-sourcelink-git" Version="2.8.3" />
-    <DotNetCliToolReference Include="dotnet-sourcelink" Version="2.8.3" />
+    <PackageReference Include="IDisposableAnalyzers" Version="4.0.8" PrivateAssets="all" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(_HasGitRepo)' == 'true'">
+    <PackageReference Include="Microsoft.SourceLink.GitHub" Version="11.0.101" PrivateAssets="All" />
   </ItemGroup>
 
   <ItemGroup>
@@ -42,5 +57,8 @@
       <Pack>True</Pack>
       <PackagePath></PackagePath>
     </None>
+    <None Include="..\..\NUGET-DOC.md" Pack="true" PackagePath="" />
+    <None Include="..\..\logo.png" Pack="true" PackagePath="" />
   </ItemGroup>
+
 </Project>

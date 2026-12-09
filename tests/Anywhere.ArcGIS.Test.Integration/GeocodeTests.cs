@@ -1,12 +1,11 @@
 ﻿namespace Anywhere.ArcGIS.Test.Integration
 {
+    using System.Linq;
+    using System.Threading.Tasks;
     using Anywhere.ArcGIS;
     using Anywhere.ArcGIS.Common;
     using Anywhere.ArcGIS.Operation;
-    using System.Linq;
-    using System.Threading.Tasks;
     using Xunit;
-    using Xunit.Abstractions;
 
     public class GeocodeTests : IClassFixture<IntegrationTestFixture>
     {

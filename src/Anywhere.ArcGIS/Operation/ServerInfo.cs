@@ -1,8 +1,8 @@
 ﻿namespace Anywhere.ArcGIS.Operation
 {
-    using Common;
-    using System.Runtime.Serialization;
     using System;
+    using System.Runtime.Serialization;
+    using Common;
 
     /// <summary>
     /// Represents a request for a query against the info route for a server
@@ -12,7 +12,7 @@
     {
         public ServerInfo(Action beforeRequest = null, Action<string> afterRequest = null)
             : base(new RootServerEndpoint(Operations.ServerInfoRoute), beforeRequest, afterRequest)
-        { }   
+        { }
     }
 
     [DataContract]

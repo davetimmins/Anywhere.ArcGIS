@@ -1,8 +1,8 @@
-﻿using Anywhere.ArcGIS.GeoJson;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.Serialization;
+using Anywhere.ArcGIS.GeoJson;
 
 namespace Anywhere.ArcGIS.Common
 {
@@ -144,20 +144,38 @@ namespace Anywhere.ArcGIS.Common
         {
             if (ReferenceEquals(null, other)) return false;
             if (ReferenceEquals(this, other)) return true;
-            return (string.IsNullOrWhiteSpace(Wkt))
-                ? (Wkid == other.Wkid || LatestWkid == other.LatestWkid) && (VCSWkid == other.VCSWkid || LatestVCSWkid == other.LatestVCSWkid)
-                : string.Equals(Wkt, other.Wkt, StringComparison.OrdinalIgnoreCase);
+
+            var thisHasWkt = !string.IsNullOrWhiteSpace(Wkt);
+            var otherHasWkt = !string.IsNullOrWhiteSpace(other.Wkt);
+
+            if (thisHasWkt || otherHasWkt)
+            {
+                return thisHasWkt
+                    && otherHasWkt
+                    && string.Equals(Wkt, other.Wkt, StringComparison.OrdinalIgnoreCase);
+            }
+
+            // Treat the well-known IDs as a canonical pair: the "latest" id is the current
+            // name for the same coordinate system, so fall back to it when present. This
+            // keeps equality transitive and consistent with GetHashCode.
+            return (LatestWkid ?? Wkid) == (other.LatestWkid ?? other.Wkid)
+                && (LatestVCSWkid ?? VCSWkid) == (other.LatestVCSWkid ?? other.VCSWkid);
         }
 
         public override int GetHashCode()
         {
+            // Only hash fields that are guaranteed to match for equal instances so that the
+            // equals/hash contract holds (e.g. a plain wkid and the same wkid with a
+            // duplicate latestWkid are equal and must hash equally).
+            if (!string.IsNullOrWhiteSpace(Wkt))
+            {
+                return StringComparer.OrdinalIgnoreCase.GetHashCode(Wkt);
+            }
+
             unchecked
             {
-                int hashCode = (Wkid != null ? Wkid.GetHashCode() : 0);
-                hashCode = (hashCode * 397) ^ (LatestWkid != null ? LatestWkid.GetHashCode() : 0);
-                hashCode = (hashCode * 397) ^ (VCSWkid != null ? VCSWkid.GetHashCode() : 0);
-                hashCode = (hashCode * 397) ^ (LatestVCSWkid != null ? LatestVCSWkid.GetHashCode() : 0);
-                hashCode = (hashCode * 397) ^ (Wkt != null ? Wkt.GetHashCode() : 0);
+                int hashCode = (LatestWkid ?? Wkid)?.GetHashCode() ?? 0;
+                hashCode = (hashCode * 397) ^ ((LatestVCSWkid ?? VCSWkid)?.GetHashCode() ?? 0);
                 return hashCode;
             }
         }
@@ -487,24 +505,15 @@ namespace Anywhere.ArcGIS.Common
             }
         }
 
-        public List<double[]> Clone()
+        public PointCollection Clone()
         {
-            return Points.Select(x =>
+            var clone = new PointCollection();
+            foreach (var point in this)
             {
-                if (x.Z != null && x.M != null)
-                {
-                    return new double[] { x.X, x.Y, (double)x.Z, (double)x.M };
-                }
-                else if (x.Z != null)
-                {
-                    return new double[] { x.X, x.Y, (double)x.Z };
-                }
-                else if (x.M != null)
-                {
-                    return new double[] { x.X, x.Y, (double)x.M };
-                }
-                return new double[] { x.X, x.Y };
-            }).ToList();
+                clone.Add(point == null ? null : (double[])point.Clone());
+            }
+
+            return clone;
         }
     }
 
@@ -512,7 +521,13 @@ namespace Anywhere.ArcGIS.Common
     {
         public PointCollectionList Clone()
         {
-            return this;
+            var clone = new PointCollectionList();
+            foreach (var points in this)
+            {
+                clone.Add(points?.Clone());
+            }
+
+            return clone;
         }
     }
 
@@ -638,7 +653,7 @@ namespace Anywhere.ArcGIS.Common
                 extent = this;
             }
 
-            if (!SpatialReference.Equals(extent.SpatialReference))
+            if (SpatialReference != extent.SpatialReference)
             {
                 throw new ArgumentException("Spatial references must match for union operation.");
             }

@@ -1,0 +1,19 @@
+<Project>
+
+  <!-- Shared settings for every project in the solution. -->
+  <PropertyGroup>
+    <Deterministic>true</Deterministic>
+    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+  <!--
+    .NET code-quality analyzers for the shipped library only. Test projects are left alone so that
+    arbitrary test code (undisposed fixtures, etc.) does not have to satisfy library-grade rules.
+    Only a curated set of rules is promoted to build errors (see .editorconfig).
+  -->
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Anywhere.ArcGIS'">
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest</AnalysisLevel>
+  </PropertyGroup>
+
+</Project>

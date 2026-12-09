@@ -1,0 +1,38 @@
+# Library-only code-quality rules. Kept out of the repository root so test projects are not
+# forced to satisfy library-grade disposable rules.
+#
+# IDisposableAnalyzers is referenced (analyzer-only) by the library project. We enforce a single
+# rule, IDISP001 "Dispose created", which catches disposables created in the library - including
+# HttpResponseMessage/HttpContent returned from HttpClient calls - that are never disposed.
+# The remaining IDisposableAnalyzers rules are disabled to keep the build focused and quiet.
+
+[*.cs]
+dotnet_diagnostic.IDISP001.severity = error
+
+dotnet_diagnostic.IDISP002.severity = none
+dotnet_diagnostic.IDISP003.severity = none
+dotnet_diagnostic.IDISP004.severity = none
+dotnet_diagnostic.IDISP005.severity = none
+dotnet_diagnostic.IDISP006.severity = none
+dotnet_diagnostic.IDISP007.severity = none
+dotnet_diagnostic.IDISP008.severity = none
+dotnet_diagnostic.IDISP009.severity = none
+dotnet_diagnostic.IDISP010.severity = none
+dotnet_diagnostic.IDISP011.severity = none
+dotnet_diagnostic.IDISP012.severity = none
+dotnet_diagnostic.IDISP013.severity = none
+dotnet_diagnostic.IDISP014.severity = none
+dotnet_diagnostic.IDISP015.severity = none
+dotnet_diagnostic.IDISP016.severity = none
+dotnet_diagnostic.IDISP017.severity = none
+# These types no longer declare finalizers (they only dispose managed resources), so calling
+# GC.SuppressFinalize would be a no-op. The protected virtual Dispose(bool) is kept for API
+# compatibility, so the SuppressFinalize guidance does not apply.
+dotnet_diagnostic.IDISP018.severity = none
+dotnet_diagnostic.IDISP019.severity = none
+dotnet_diagnostic.IDISP020.severity = none
+dotnet_diagnostic.IDISP021.severity = none
+dotnet_diagnostic.IDISP022.severity = none
+dotnet_diagnostic.IDISP023.severity = none
+dotnet_diagnostic.IDISP024.severity = none
+dotnet_diagnostic.IDISP025.severity = none

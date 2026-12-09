@@ -1,13 +1,13 @@
-﻿using Anywhere.ArcGIS.Common;
-using Anywhere.ArcGIS.GeoJson;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
+using Anywhere.ArcGIS.Common;
+using Anywhere.ArcGIS.GeoJson;
 
 namespace Anywhere.ArcGIS
 {
     /// <summary>
-    /// Extension methods for converting GeoJSON <-> ArcGIS Feature Set
+    /// Extension methods for converting between GeoJSON and an ArcGIS Feature Set.
     /// </summary>
     public static class FeatureCollectionExtensions
     {

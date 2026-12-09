@@ -1,5 +1,5 @@
-﻿using Anywhere.ArcGIS.Operation;
-using System.Threading.Tasks;
+﻿using System.Threading.Tasks;
+using Anywhere.ArcGIS.Operation;
 
 namespace Anywhere.ArcGIS
 {

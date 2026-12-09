@@ -1,11 +1,5 @@
 ﻿namespace Serilog
 {
-    using Serilog.Configuration;
-    using Serilog.Context;
-    using Serilog.Core;
-    using Serilog.Events;
-    using Serilog.Formatting;
-    using Serilog.Formatting.Display;
     using System;
     using System.Collections.Generic;
     using System.IO;
@@ -13,7 +7,13 @@
     using System.Reactive.Linq;
     using System.Reactive.Subjects;
     using System.Threading;
-    using Xunit.Abstractions;
+    using Serilog.Configuration;
+    using Serilog.Context;
+    using Serilog.Core;
+    using Serilog.Events;
+    using Serilog.Formatting;
+    using Serilog.Formatting.Display;
+    using Xunit;
 
     /// <summary>
     /// Adds the WriteTo.XunitTestOutput(output) extension method to <see cref="LoggerConfiguration"/>.
@@ -46,7 +46,7 @@
                 .Enrich.FromLogContext();
         }
     }
-        
+
     public class XUnitTestOutputSink : IObservable<LogEvent>, ILogEventSink, IDisposable
     {
         readonly object _syncRoot = new object();

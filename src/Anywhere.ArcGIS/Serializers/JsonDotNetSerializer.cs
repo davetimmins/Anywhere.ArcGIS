@@ -1,8 +1,9 @@
 ﻿namespace Anywhere.ArcGIS.Serializers
 {
+    using System;
+    using System.Collections.Generic;
     using Anywhere.ArcGIS;
     using Anywhere.ArcGIS.Operation;
-    using System.Collections.Generic;
 
     public class JsonDotNetSerializer : ISerializer
     {
@@ -32,14 +33,38 @@
 
         public Dictionary<string, string> AsDictionary<T>(T objectToConvert) where T : CommonParameters
         {
-            var stringValue = Newtonsoft.Json.JsonConvert.SerializeObject(objectToConvert, _settings);
-
-            var jobject = Newtonsoft.Json.Linq.JObject.Parse(stringValue);
-            var dict = new Dictionary<string, string>();
-            foreach (var item in jobject)
+            if (objectToConvert == null)
             {
-                dict.Add(item.Key, item.Value.ToString());
+                throw new ArgumentNullException(nameof(objectToConvert));
             }
+
+            // Build the token directly instead of serializing to a string and parsing it back.
+            var serializer = Newtonsoft.Json.JsonSerializer.Create(_settings);
+            var jobject = Newtonsoft.Json.Linq.JObject.FromObject(objectToConvert, serializer);
+
+            var dict = new Dictionary<string, string>(jobject.Count);
+            foreach (var property in jobject.Properties())
+            {
+                var value = property.Value;
+
+                // NullValueHandling.Ignore normally drops these, but honour it explicitly in
+                // case a caller supplies settings that keep null values.
+                if (value.Type == Newtonsoft.Json.Linq.JTokenType.Null ||
+                    value.Type == Newtonsoft.Json.Linq.JTokenType.Undefined)
+                {
+                    continue;
+                }
+
+                // A string is a form value in its own right, so use it unquoted. Everything
+                // else (booleans, numbers, nested objects/arrays) is written as compact,
+                // culture-invariant JSON so form values stay canonical and machine-friendly.
+                dict.Add(
+                    property.Name,
+                    value.Type == Newtonsoft.Json.Linq.JTokenType.String
+                        ? (string)value
+                        : Newtonsoft.Json.JsonConvert.SerializeObject(value, Newtonsoft.Json.Formatting.None, _settings));
+            }
+
             return dict;
         }
 

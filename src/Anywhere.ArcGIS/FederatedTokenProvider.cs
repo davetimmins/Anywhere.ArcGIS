@@ -1,12 +1,12 @@
 ﻿namespace Anywhere.ArcGIS
 {
-    using Anywhere.ArcGIS.Logging;
-    using Anywhere.ArcGIS.Operation;
     using System;
     using System.Linq;
     using System.Net.Http;
     using System.Threading;
     using System.Threading.Tasks;
+    using Anywhere.ArcGIS.Operation;
+    using Microsoft.Extensions.Logging;
 
     /// <summary>
     /// ArcGIS Server token provider for a federated server
@@ -14,9 +14,10 @@
     public class FederatedTokenProvider : ITokenProvider, IDisposable
     {
         HttpClient _httpClient;
+        readonly bool _ownsHttpClient;
         protected readonly GenerateFederatedToken TokenRequest;
         Token _token;
-        readonly ILog _logger;
+        readonly ILogger _logger;
 
         /// <summary>
         /// Create a token provider to authenticate against an ArcGIS Server that is federated
@@ -26,11 +27,12 @@
         /// <param name="serverUrl"></param>
         /// <param name="serializer">Used to (de)serialize requests and responses</param>
         /// <param name="referer">Referer url to use for the token generation. For federated servers this will be the portal rootUrl</param>
+        /// <param name="httpClientFunc">Optional factory used to create the HTTP client for the request.</param>
         public FederatedTokenProvider(ITokenProvider tokenProvider, string rootUrl, string serverUrl, ISerializer serializer = null, string referer = null, Func<HttpClient> httpClientFunc = null)
-            : this(() => LogProvider.For<FederatedTokenProvider>(), tokenProvider, rootUrl, serverUrl, serializer, referer, httpClientFunc)
+            : this((ILogger)null, tokenProvider, rootUrl, serverUrl, serializer, referer, httpClientFunc)
         { }
 
-        internal FederatedTokenProvider(Func<ILog> log, ITokenProvider tokenProvider, string rootUrl, string serverUrl, ISerializer serializer = null, string referer = null, Func<HttpClient> httpClientFunc = null)
+        internal FederatedTokenProvider(ILogger logger, ITokenProvider tokenProvider, string rootUrl, string serverUrl, ISerializer serializer = null, string referer = null, Func<HttpClient> httpClientFunc = null)
         {
             if (tokenProvider == null)
             {
@@ -51,16 +53,12 @@
 
             RootUrl = rootUrl.AsRootUrl();
             var httpFunc = httpClientFunc ?? HttpClientFactory.Get;
+            _ownsHttpClient = httpClientFunc == null;
             _httpClient = httpFunc();
             TokenRequest = new GenerateFederatedToken(serverUrl, tokenProvider) { Referer = referer };
 
-            _logger = log() ?? LogProvider.For<FederatedTokenProvider>();
-            _logger.DebugFormat("Created new token provider for {0}", RootUrl);
-        }
-
-        ~FederatedTokenProvider()
-        {
-            Dispose(false);
+            _logger = logger ?? ArcGISLogging.For<FederatedTokenProvider>();
+            _logger.LogDebug("Created new token provider for {RootUrl}", RootUrl);
         }
 
         protected virtual void Dispose(bool disposing)
@@ -69,7 +67,12 @@
             {
                 if (_httpClient != null)
                 {
-                    _httpClient.Dispose();
+                    // Only dispose clients this library created; caller-supplied clients are
+                    // owned by the caller and may be shared across gateways.
+                    if (_ownsHttpClient)
+                    {
+                        _httpClient.Dispose();
+                    }
                     _httpClient = null;
                 }
                 _token = null;
@@ -79,7 +82,6 @@
         public void Dispose()
         {
             Dispose(true);
-            GC.SuppressFinalize(this);
         }
 
         public ISerializer Serializer { get; private set; }
@@ -102,7 +104,7 @@
 
             TokenRequest.FederatedToken = await TokenRequest.TokenProvider.CheckGenerateToken(ct).ConfigureAwait(false);
 
-            HttpContent content = new FormUrlEncodedContent(Serializer.AsDictionary(TokenRequest));
+            using var content = new FormUrlEncodedContent(Serializer.AsDictionary(TokenRequest));
 
             if (CancelPendingRequests)
             {
@@ -115,19 +117,19 @@
             {
                 throw new HttpRequestException(string.Format("Not a valid url: {0}", url));
             }
-            _logger.DebugFormat("Token request {0}", uri.AbsoluteUri);
+            _logger.LogDebug("Token request {Url}", uri.AbsoluteUri);
 
             string resultString = string.Empty;
             try
             {
-                HttpResponseMessage response = await _httpClient.PostAsync(url, content, ct).ConfigureAwait(false);
+                using var response = await _httpClient.PostAsync(url, content, ct).ConfigureAwait(false);
                 response.EnsureSuccessStatusCode();
 
                 resultString = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
             }
             catch (TaskCanceledException tce)
             {
-                _logger.WarnException("Token request cancelled (exception swallowed)", tce);
+                _logger.LogWarning(tce, "Token request cancelled (exception swallowed)");
                 return default(Token);
             }
 
