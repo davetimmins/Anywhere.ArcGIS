@@ -1,5 +1,5 @@
-﻿using Anywhere.ArcGIS.Common;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
+using Anywhere.ArcGIS.Common;
 
 namespace Anywhere.ArcGIS
 {

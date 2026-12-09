@@ -1,14 +1,13 @@
 ﻿namespace Anywhere.ArcGIS.Test.Integration
 {
-    using Anywhere.ArcGIS;
-    using Anywhere.ArcGIS.Common;
-    using Anywhere.ArcGIS.Operation;
     using System;
     using System.Linq;
     using System.Threading;
     using System.Threading.Tasks;
+    using Anywhere.ArcGIS;
+    using Anywhere.ArcGIS.Common;
+    using Anywhere.ArcGIS.Operation;
     using Xunit;
-    using Xunit.Abstractions;
 
     public class SecureGISGatewayTests : IClassFixture<IntegrationTestFixture>
     {
@@ -120,7 +119,7 @@
             var gateway = new PortalGateway(rootUrl);
             var endpoint = new ArcGISServerEndpoint(relativeUrl);
 
-            var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => gateway.Ping(endpoint));
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => gateway.Ping(endpoint, TestContext.Current.CancellationToken));
             Assert.NotNull(exception);
             Assert.Contains("token required.", exception.Message.ToLowerInvariant());
         }
@@ -149,7 +148,7 @@
                 Token = token.Value
             };
 
-            var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => gateway.Query<Point>(query));
+            var exception = await Assert.ThrowsAsync<InvalidOperationException>(() => gateway.Query<Point>(query, TestContext.Current.CancellationToken));
             Assert.NotNull(exception);
             Assert.Contains("invalid token", exception.Message.ToLowerInvariant());
         }

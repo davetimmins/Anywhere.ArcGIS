@@ -1,101 +1,77 @@
 #!/usr/bin/env bash
+#
+# Builds, tests and packs Anywhere.ArcGIS using the dotnet CLI.
+#
+set -euo pipefail
 
-##########################################################################
-# This is the Cake bootstrapper script for Linux and OS X.
-# This file was downloaded from https://github.com/cake-build/resources
-# Feel free to change this file to fit your needs.
-##########################################################################
+configuration="Release"
+version=""
+version_suffix=""
+skip_tests=false
+skip_format=false
+skip_pack=false
 
-# Define directories.
-SCRIPT_DIR=$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )
-TOOLS_DIR=$SCRIPT_DIR/tools
-NUGET_EXE=$TOOLS_DIR/nuget.exe
-CAKE_EXE=$TOOLS_DIR/Cake/Cake.exe
-PACKAGES_CONFIG=$TOOLS_DIR/packages.config
-PACKAGES_CONFIG_MD5=$TOOLS_DIR/packages.config.md5sum
+usage() {
+  cat <<'EOF'
+Usage: ./build.sh [options]
 
-# Define md5sum or md5 depending on Linux/OSX
-MD5_EXE=
-if [[ "$(uname -s)" == "Darwin" ]]; then
-    MD5_EXE="md5 -r"
-else
-    MD5_EXE="md5sum"
-fi
+Options:
+  -c, --configuration <Debug|Release>  Build configuration (default: Release)
+      --version <version>              Override the package version (default: project file)
+      --version-suffix <suffix>        SemVer pre-release suffix, e.g. beta.1
+      --skip-tests                     Skip running the unit tests
+      --skip-format                    Skip the dotnet format verification step
+      --skip-pack                      Skip creating the NuGet package
+  -h, --help                           Show this help
+EOF
+}
 
-# Define default arguments.
-SCRIPT="build.cake"
-TARGET="Build"
-CONFIGURATION="Release"
-VERBOSITY="verbose"
-DRYRUN=
-SHOW_VERSION=false
-SCRIPT_ARGUMENTS=()
-
-# Parse arguments.
-for i in "$@"; do
-    case $1 in
-        -s|--script) SCRIPT="$2"; shift ;;
-        -t|--target) TARGET="$2"; shift ;;
-        -c|--configuration) CONFIGURATION="$2"; shift ;;
-        -v|--verbosity) VERBOSITY="$2"; shift ;;
-        -d|--dryrun) DRYRUN="-dryrun" ;;
-        --version) SHOW_VERSION=true ;;
-        --) shift; SCRIPT_ARGUMENTS+=("$@"); break ;;
-        *) SCRIPT_ARGUMENTS+=("$1") ;;
-    esac
-    shift
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    -c|--configuration) configuration="${2:?missing value for $1}"; shift 2 ;;
+    --version) version="${2:?missing value for $1}"; shift 2 ;;
+    --version-suffix) version_suffix="${2:?missing value for $1}"; shift 2 ;;
+    --skip-tests) skip_tests=true; shift ;;
+    --skip-format) skip_format=true; shift ;;
+    --skip-pack) skip_pack=true; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) echo "Unknown option: $1" >&2; usage >&2; exit 1 ;;
+  esac
 done
 
-# Make sure the tools folder exist.
-if [ ! -d "$TOOLS_DIR" ]; then
-  mkdir "$TOOLS_DIR"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+solution="$root/Anywhere.ArcGIS.sln"
+test_project="$root/tests/Anywhere.ArcGIS.Test/Anywhere.ArcGIS.Test.csproj"
+library_project="$root/src/Anywhere.ArcGIS/Anywhere.ArcGIS.csproj"
+artifacts="$root/artifacts"
+
+version_props=()
+if [[ -n "$version" ]]; then
+  if [[ -n "$version_suffix" ]]; then
+    full_version="$version-$version_suffix"
+  else
+    full_version="$version"
+  fi
+  version_props=("-p:Version=$full_version")
 fi
 
-# Make sure that packages.config exist.
-if [ ! -f "$TOOLS_DIR/packages.config" ]; then
-    echo "Downloading packages.config..."
-    curl -Lsfo "$TOOLS_DIR/packages.config" https://cakebuild.net/download/bootstrapper/packages
-    if [ $? -ne 0 ]; then
-        echo "An error occured while downloading packages.config."
-        exit 1
-    fi
+run() {
+  echo "> dotnet $*"
+  dotnet "$@"
+}
+
+run restore "$solution"
+run build "$solution" -c "$configuration" --no-restore --nologo ${version_props[@]+"${version_props[@]}"}
+
+if [[ "$skip_format" == false ]]; then
+  run format "$solution" --verify-no-changes --no-restore --verbosity minimal
 fi
 
-# Download NuGet if it does not exist.
-if [ ! -f "$NUGET_EXE" ]; then
-    echo "Downloading NuGet..."
-    curl -Lsfo "$NUGET_EXE" https://dist.nuget.org/win-x86-commandline/latest/nuget.exe
-    if [ $? -ne 0 ]; then
-        echo "An error occured while downloading nuget.exe."
-        exit 1
-    fi
+if [[ "$skip_tests" == false ]]; then
+  run test --project "$test_project" -c "$configuration" --no-build --nologo ${version_props[@]+"${version_props[@]}"}
 fi
 
-# Restore tools from NuGet.
-pushd "$TOOLS_DIR" >/dev/null
-if [ ! -f $PACKAGES_CONFIG_MD5 ] || [ "$( cat $PACKAGES_CONFIG_MD5 | sed 's/\r$//' )" != "$( $MD5_EXE $PACKAGES_CONFIG | awk '{ print $1 }' )" ]; then
-    find . -type d ! -name . | xargs rm -rf
-fi
-
-mono "$NUGET_EXE" install -ExcludeVersion
-if [ $? -ne 0 ]; then
-    echo "Could not restore NuGet packages."
-    exit 1
-fi
-
-$MD5_EXE $PACKAGES_CONFIG | awk '{ print $1 }' >| $PACKAGES_CONFIG_MD5
-
-popd >/dev/null
-
-# Make sure that Cake has been installed.
-if [ ! -f "$CAKE_EXE" ]; then
-    echo "Could not find Cake.exe at '$CAKE_EXE'."
-    exit 1
-fi
-
-# Start Cake
-if $SHOW_VERSION; then
-    exec mono "$CAKE_EXE" -version
-else
-    exec mono "$CAKE_EXE" $SCRIPT -verbosity=$VERBOSITY -configuration=$CONFIGURATION -target=$TARGET $DRYRUN "${SCRIPT_ARGUMENTS[@]}"
+if [[ "$skip_pack" == false ]]; then
+  mkdir -p "$artifacts"
+  run pack "$library_project" -c "$configuration" --no-build --nologo -o "$artifacts" ${version_props[@]+"${version_props[@]}"}
 fi

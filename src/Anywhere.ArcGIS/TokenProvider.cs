@@ -1,13 +1,13 @@
 ﻿namespace Anywhere.ArcGIS
 {
-    using Logging;
-    using Operation;
-    using Operation.Admin;
     using System;
     using System.Linq;
     using System.Net.Http;
     using System.Threading;
     using System.Threading.Tasks;
+    using Microsoft.Extensions.Logging;
+    using Operation;
+    using Operation.Admin;
 
     /// <summary>
     /// ArcGIS Server token provider
@@ -15,11 +15,12 @@
     public class TokenProvider : ITokenProvider, IDisposable
     {
         HttpClient _httpClient;
+        readonly bool _ownsHttpClient;
         protected GenerateToken TokenRequest;
         Token _token;
         PublicKeyResponse _publicKey;
         protected bool CanAccessPublicKeyEndpoint = true;
-        readonly ILog _logger;
+        readonly ILogger _logger;
 
         /// <summary>
         /// Create a token provider to authenticate against ArcGIS Server
@@ -29,12 +30,13 @@
         /// <param name="password">ArcGIS Server user password</param>
         /// <param name="serializer">Used to (de)serialize requests and responses</param>
         /// <param name="referer">Referer url to use for the token generation</param>
-        /// <param name="cryptoProvider">Used to encrypt the token reuqest. If not set it will use the default from CryptoProviderFactory</param>
+        /// <param name="cryptoProvider">Used to encrypt the token request. If not set it will use the default from CryptoProviderFactory</param>
+        /// <param name="httpClientFunc">Optional factory used to create the HTTP client for the request.</param>
         public TokenProvider(string rootUrl, string username, string password, ISerializer serializer = null, string referer = "", ICryptoProvider cryptoProvider = null, Func<HttpClient> httpClientFunc = null)
-            : this (() => LogProvider.For<TokenProvider>(), rootUrl, username, password, serializer, referer, cryptoProvider, httpClientFunc)
+            : this((ILogger)null, rootUrl, username, password, serializer, referer, cryptoProvider, httpClientFunc)
         { }
 
-        internal TokenProvider(Func<ILog> log, string rootUrl, string username, string password, ISerializer serializer = null, string referer = "", ICryptoProvider cryptoProvider = null, Func<HttpClient> httpClientFunc = null)
+        internal TokenProvider(ILogger logger, string rootUrl, string username, string password, ISerializer serializer = null, string referer = "", ICryptoProvider cryptoProvider = null, Func<HttpClient> httpClientFunc = null)
         {
             if (string.IsNullOrWhiteSpace(rootUrl))
             {
@@ -52,21 +54,17 @@
             }
 
             Serializer = serializer ?? SerializerFactory.Get();
-            
+
             RootUrl = rootUrl.AsRootUrl();
             CryptoProvider = cryptoProvider ?? CryptoProviderFactory.Get();
             var httpFunc = httpClientFunc ?? HttpClientFactory.Get;
+            _ownsHttpClient = httpClientFunc == null;
             _httpClient = httpFunc();
             TokenRequest = new GenerateToken(username, password) { Referer = referer };
             UserName = username;
 
-            _logger = log() ?? LogProvider.For<TokenProvider>();
-            _logger.DebugFormat("Created new token provider for {0}", RootUrl);
-        }
-
-        ~TokenProvider()
-        {
-            Dispose(false);
+            _logger = logger ?? ArcGISLogging.For<TokenProvider>();
+            _logger.LogDebug("Created new token provider for {RootUrl}", RootUrl);
         }
 
         protected virtual void Dispose(bool disposing)
@@ -75,7 +73,12 @@
             {
                 if (_httpClient != null)
                 {
-                    _httpClient.Dispose();
+                    // Only dispose clients this library created; caller-supplied clients are
+                    // owned by the caller and may be shared across gateways.
+                    if (_ownsHttpClient)
+                    {
+                        _httpClient.Dispose();
+                    }
                     _httpClient = null;
                 }
                 _token = null;
@@ -85,7 +88,6 @@
         public void Dispose()
         {
             Dispose(true);
-            GC.SuppressFinalize(this);
         }
 
         public bool CancelPendingRequests { get; set; }
@@ -140,13 +142,13 @@
             {
                 throw new HttpRequestException(string.Format("Not a valid url: {0}", url));
             }
-            _logger.DebugFormat("Token request {0}", uri.AbsoluteUri);
+            _logger.LogDebug("Token request {Url}", uri.AbsoluteUri);
 
             if (CryptoProvider != null && _publicKey == null && CanAccessPublicKeyEndpoint)
             {
                 var publicKey = new PublicKey();
                 var encryptionInfoEndpoint = publicKey.BuildAbsoluteUrl(RootUrl) + PortalGatewayBase.AsRequestQueryString(Serializer, publicKey);
-                _logger.DebugFormat("Encrypted token request {0}", encryptionInfoEndpoint);
+                _logger.LogDebug("Encrypted token request {Url}", encryptionInfoEndpoint);
 
                 string publicKeyResultString = null;
                 try
@@ -155,18 +157,18 @@
                     {
                         _httpClient.CancelPendingRequests();
                     }
-                    HttpResponseMessage response = await _httpClient.GetAsync(encryptionInfoEndpoint, ct).ConfigureAwait(false);
+                    using var response = await _httpClient.GetAsync(encryptionInfoEndpoint, ct).ConfigureAwait(false);
                     response.EnsureSuccessStatusCode();
                     publicKeyResultString = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
                 }
                 catch (TaskCanceledException tce)
                 {
-                    _logger.WarnException("Token request cancelled (exception swallowed)", tce);
+                    _logger.LogWarning(tce, "Token request cancelled (exception swallowed)");
                     return default(Token);
                 }
                 catch (HttpRequestException hex)
                 {
-                    _logger.WarnException("Token request exception (exception swallowed)", hex);
+                    _logger.LogWarning(hex, "Token request exception (exception swallowed)");
                     CanAccessPublicKeyEndpoint = false;
                 }
 
@@ -189,7 +191,7 @@
                 return null;
             }
 
-            HttpContent content = new FormUrlEncodedContent(Serializer.AsDictionary(TokenRequest));
+            using var content = new FormUrlEncodedContent(Serializer.AsDictionary(TokenRequest));
 
             if (CancelPendingRequests)
             {
@@ -199,21 +201,21 @@
             string resultString = string.Empty;
             try
             {
-                _logger.DebugFormat("HTTP call: {0} {1}", uri, content);
-                HttpResponseMessage response = await _httpClient.PostAsync(uri, content, ct).ConfigureAwait(false);
+                _logger.LogDebug("Token request POST {Url}", uri);
+                using var response = await _httpClient.PostAsync(uri, content, ct).ConfigureAwait(false);
                 response.EnsureSuccessStatusCode();
 
                 resultString = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
-                _logger.DebugFormat("HTTP call response: {0}", resultString);
+                _logger.LogDebug("Token response received for {Url}", uri);
             }
             catch (TaskCanceledException tce)
             {
-                _logger.WarnException("Token request cancelled (exception swallowed)", tce);
+                _logger.LogWarning(tce, "Token request cancelled (exception swallowed)");
                 return default(Token);
             }
             catch (Exception ex)
             {
-                _logger.ErrorException("Token request failed", ex);
+                _logger.LogError(ex, "Token request failed");
                 return default(Token);
             }
             // TODO ; add verbose logging
@@ -225,7 +227,7 @@
             }
             catch (Exception ex)
             {
-                _logger.WarnException("unable to deserialize token", ex);
+                _logger.LogWarning(ex, "unable to deserialize token");
                 return default(Token);
             }
 

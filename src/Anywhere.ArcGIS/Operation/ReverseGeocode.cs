@@ -1,6 +1,6 @@
-﻿using Anywhere.ArcGIS.Common;
-using System;
+﻿using System;
 using System.Runtime.Serialization;
+using Anywhere.ArcGIS.Common;
 
 namespace Anywhere.ArcGIS.Operation
 {
@@ -37,7 +37,7 @@ namespace Anywhere.ArcGIS.Operation
         /// Applications are contractually prohibited from storing the results of geocoding transactions 
         /// unless they make the request by passing the forStorage parameter with a value of true and the token parameter with a valid ArcGIS Online token. 
         /// </summary>
-        [DataMember(Name="forStorage")]
+        [DataMember(Name = "forStorage")]
         public bool? ForStorage { get; set; }
 
         /// <summary>
@@ -46,7 +46,7 @@ namespace Anywhere.ArcGIS.Operation
         [DataMember(Name = "locationType")]
         public string LocationType { get; set; }
     }
-    
+
 
     /// <summary>
     /// Reverse geocoding is useful for applications in which a user will click a location in a map and expect the address of that location to be returned.

@@ -1,9 +1,9 @@
-﻿using Anywhere.ArcGIS.Common;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.Serialization;
 using System.Text;
+using Anywhere.ArcGIS.Common;
 
 namespace Anywhere.ArcGIS.Operation
 {
@@ -78,8 +78,8 @@ namespace Anywhere.ArcGIS.Operation
             : this(relativeUrl.AsEndpoint(), objectID, fileName, contentType, isUpdate)
         { }
 
-         public AttachmentToPost(ArcGISServerEndpoint endpoint, long objectID, byte[] attachment, string fileName, string contentType, bool isUpdate = false)
-            : this(endpoint, objectID, fileName, contentType, isUpdate)
+        public AttachmentToPost(ArcGISServerEndpoint endpoint, long objectID, byte[] attachment, string fileName, string contentType, bool isUpdate = false)
+           : this(endpoint, objectID, fileName, contentType, isUpdate)
         {
             Attachment = attachment ?? throw new ArgumentNullException(nameof(attachment));
             AttachmentBase64Encoded = Convert.ToBase64String(Attachment);

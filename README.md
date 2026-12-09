@@ -2,8 +2,6 @@
 
 ### Anywhere.ArcGIS
 
-[![Build status](https://ci.appveyor.com/api/projects/status/h45tr0g9eff9iv65?svg=true)](https://ci.appveyor.com/project/davetimmins/anywhere-arcgis) [![Build status](https://travis-ci.org/davetimmins/Anywhere.ArcGIS.svg)](https://travis-ci.org/davetimmins/Anywhere.ArcGIS)
-
 [![NuGet Status](https://img.shields.io/nuget/vpre/Anywhere.ArcGIS.svg)](https://www.nuget.org/packages/Anywhere.ArcGIS/) [![GitHub Status](https://img.shields.io/github/release/davetimmins/Anywhere.ArcGIS/all.svg)](https://github.com/davetimmins/Anywhere.ArcGIS/releases)
 
 MyGet feed [![MyGet Status](https://img.shields.io/myget/0b0e5c5f92fe4ccbba32eec8c0bb4c22/vpre/Anywhere.ArcGIS.svg)](https://www.myget.org/feed/0b0e5c5f92fe4ccbba32eec8c0bb4c22/package/nuget/Anywhere.ArcGIS)
@@ -41,6 +39,21 @@ var query = new Query("Earthquakes/EarthquakesFromLastSevenDays/MapServer/0".AsE
 };
 var result = await gateway.Query<Point>(query);
 ```
+
+### Supplying your own `HttpClient`
+
+By default the gateways and token providers reuse a single pooled `HttpClientHandler` and hand out cheap, disposable `HttpClient` wrappers over it, so you can create many gateways without exhausting sockets.
+
+If you need to control the client (custom handlers, resilience policies, telemetry, proxies, etc.) pass a `httpClientFunc` to the constructor. **The client you supply is owned by you and is never disposed by this library**, so it is safe to share one instance across gateways. For example, when using dependency injection with `IHttpClientFactory`:
+
+```c#
+// Register in your DI container: services.AddHttpClient("arcgis");
+var gateway = new PortalGateway(
+    "https://sampleserver3.arcgisonline.com/ArcGIS/",
+    httpClientFunc: () => serviceProvider.GetRequiredService<IHttpClientFactory>().CreateClient("arcgis"));
+```
+
+You can also override the process-wide defaults via the static `HttpClientFactory.Get` / `GetSecureProxyConnection` / `GetWindowsIntegrated` / `GetWindowsNamedUser` properties. Per-instance `httpClientFunc` injection is preferred so that configuration stays scoped and does not require global mutable state.
 
 ### Capabilities
 
@@ -95,6 +108,17 @@ Refer to the integration test project for more examples.
 Absolutely! Please feel free to raise issues, fork the source code, send pull requests, etc.
 
 No pull request is too small. Even whitespace fixes are appreciated. Before you contribute anything make sure you read [CONTRIBUTING](https://github.com/davetimmins/Anywhere.ArcGIS/blob/master/CONTRIBUTING.md).
+
+### Building and testing
+
+The library targets `netstandard2.1`; the test projects target `net11.0`.
+
+    ./build.ps1            # Windows
+    ./build.sh             # Linux / macOS
+
+Both scripts restore, build (Release) and run the unit tests, then pack the library into `artifacts/`. Pass `-Version`/`--version` (optionally with `-VersionSuffix`/`--version-suffix`) to override the package version without editing the project file, and `-SkipTests`/`--skip-tests` or `-SkipPack`/`--skip-pack` to skip a step.
+
+Unit tests use xUnit.net v3 on the Microsoft.Testing.Platform (opted in via `global.json`), so `dotnet test` uses `--project`/`--solution` rather than a positional path. The integration test project compiles but is not run automatically: it calls live ArcGIS services, so run it explicitly and only when needed.
 
 ### Installation
 

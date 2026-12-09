@@ -1,7 +1,7 @@
 ﻿namespace Anywhere.ArcGIS
 {
-    using Common;
     using System;
+    using Common;
 
     public static class StringExtensions
     {
@@ -58,8 +58,8 @@
 
         public static string UrlEncode(this string text)
         {
-            return string.IsNullOrWhiteSpace(text) 
-                ? text 
+            return string.IsNullOrWhiteSpace(text)
+                ? text
                 : text.Length > 65520
                     ? text // this will get sent to POST anyway so don't bother escaping
                     : Uri.EscapeDataString(text);

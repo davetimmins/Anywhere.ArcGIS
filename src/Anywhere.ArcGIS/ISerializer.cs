@@ -1,6 +1,6 @@
-﻿using Anywhere.ArcGIS.Operation;
-using System;
+﻿using System;
 using System.Collections.Generic;
+using Anywhere.ArcGIS.Operation;
 
 namespace Anywhere.ArcGIS
 {

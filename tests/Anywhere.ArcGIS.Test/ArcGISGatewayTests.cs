@@ -1,7 +1,7 @@
 ﻿namespace ArcGIS.Test
 {
-    using Anywhere.ArcGIS;
     using System;
+    using Anywhere.ArcGIS;
     using Xunit;
 
     public class ArcGISGatewayTests

@@ -1,7 +1,4 @@
-﻿using Anywhere.ArcGIS.Common;
-using Anywhere.ArcGIS.Logging;
-using Anywhere.ArcGIS.Operation;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -10,21 +7,26 @@ using System.Net.Http.Headers;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Anywhere.ArcGIS.Common;
+using Anywhere.ArcGIS.Operation;
+using Microsoft.Extensions.Logging;
 
 namespace Anywhere.ArcGIS
 {
     public class AttachmentWorker : IPortalGateway, IDisposable
     {
         HttpClient _httpClient;
-        readonly ILog _logger;
+        readonly bool _ownsHttpClient;
+        readonly ILogger _logger;
 
         /// <summary>
-        /// Initializes a new instance of the <see cref="AttachmentGateway"/> class.
+        /// Initializes a new instance of the <see cref="AttachmentWorker"/> class.
         /// Create an ArcGIS Server gateway to access secure resources
         /// </summary>
         /// <param name="rootUrl">Made up of scheme://host:port/site</param>
         /// <param name="serializer">Used to (de)serialize requests and responses</param>
         /// <param name="tokenProvider">Provide access to a token for secure resources</param>
+        /// <param name="httpClientFunc">Optional factory used to create the HTTP client for the request.</param>
         public AttachmentWorker(string rootUrl, ISerializer serializer = null, ITokenProvider tokenProvider = null, Func<HttpClient> httpClientFunc = null)
         {
             if (string.IsNullOrWhiteSpace(rootUrl))
@@ -37,19 +39,14 @@ namespace Anywhere.ArcGIS
             Serializer = serializer ?? SerializerFactory.Get();
 
             var httpFunc = httpClientFunc ?? HttpClientFactory.Get;
+            _ownsHttpClient = httpClientFunc == null;
             _httpClient = httpFunc();
-            _logger = LogProvider.For<AttachmentWorker>();
-        }
-
-        ~AttachmentWorker()
-        {
-            Dispose(false);
+            _logger = ArcGISLogging.For<AttachmentWorker>();
         }
 
         public void Dispose()
         {
             Dispose(true);
-            GC.SuppressFinalize(this);
         }
 
         protected virtual void Dispose(bool disposing)
@@ -58,7 +55,12 @@ namespace Anywhere.ArcGIS
             {
                 if (_httpClient != null)
                 {
-                    _httpClient.Dispose();
+                    // Only dispose clients this library created; caller-supplied clients are
+                    // owned by the caller and may be shared across gateways.
+                    if (_ownsHttpClient)
+                    {
+                        _httpClient.Dispose();
+                    }
                     _httpClient = null;
                 }
             }
@@ -129,7 +131,6 @@ namespace Anywhere.ArcGIS
             if (string.IsNullOrWhiteSpace(requestObject.Token) && token != null && !string.IsNullOrWhiteSpace(token.Value))
             {
                 requestObject.Token = token.Value;
-                _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue(token.Value);
                 if (token.AlwaysUseSsl)
                 {
                     url = url.Replace("http:", "https:");
@@ -145,7 +146,7 @@ namespace Anywhere.ArcGIS
                 throw new HttpRequestException(string.Format("Not a valid url: {0}", url));
             }
 
-            _logger.DebugFormat("Post attachment to {0}", uri);
+            _logger.LogDebug("Post attachment to {Url}", uri);
             string resultString = string.Empty;
             var attachment = (IAttachment)requestObject;
 

@@ -15,6 +15,7 @@ namespace Anywhere.ArcGIS
         /// <param name="password">ArcGIS Online user password</param>
         /// <param name="serializer">Used to (de)serialize requests and responses</param>
         /// <param name="referer">Referer url to use for the token generation</param>
+        /// <param name="httpClientFunc">Optional factory used to create the HTTP client for the request.</param>
         public ArcGISOnlineTokenProvider(string username, string password, ISerializer serializer = null, string referer = "https://www.arcgis.com", Func<HttpClient> httpClientFunc = null)
             : base(PortalGatewayBase.AGOPortalUrl, username, password, serializer, referer, httpClientFunc: httpClientFunc)
         {

@@ -1,11 +1,11 @@
 ﻿namespace Anywhere.ArcGIS
 {
-    using Anywhere.ArcGIS.Logging;
-    using Anywhere.ArcGIS.Operation;
     using System;
     using System.Net.Http;
     using System.Threading;
     using System.Threading.Tasks;
+    using Anywhere.ArcGIS.Operation;
+    using Microsoft.Extensions.Logging;
 
     /// <summary>
     /// ArcGIS Online application login type OAuth 2.0 token provider
@@ -13,9 +13,10 @@
     public class ArcGISOnlineAppLoginOAuthProvider : ITokenProvider, IDisposable
     {
         HttpClient _httpClient;
+        readonly bool _ownsHttpClient;
         protected readonly GenerateOAuthToken OAuthRequest;
         Token _token;
-        readonly ILog _logger;
+        readonly ILogger _logger;
 
         /// <summary>
         /// Create an OAuth token provider to authenticate against ArcGIS Online
@@ -23,11 +24,12 @@
         /// <param name="clientId">The Client Id from your API access section of your application from developers.arcgis.com</param>
         /// <param name="clientSecret">The Client Secret from your API access section of your application from developers.arcgis.com</param>
         /// <param name="serializer">Used to (de)serialize requests and responses</param>
+        /// <param name="httpClientFunc">Optional factory used to create the HTTP client for the request.</param>
         public ArcGISOnlineAppLoginOAuthProvider(string clientId, string clientSecret, ISerializer serializer = null, Func<HttpClient> httpClientFunc = null)
-            : this(() => LogProvider.For<ArcGISOnlineAppLoginOAuthProvider>(), clientId, clientSecret, serializer)
+            : this((ILogger)null, clientId, clientSecret, serializer, httpClientFunc)
         { }
 
-        internal ArcGISOnlineAppLoginOAuthProvider(Func<ILog> log, string clientId, string clientSecret, ISerializer serializer = null, Func<HttpClient> httpClientFunc = null)
+        internal ArcGISOnlineAppLoginOAuthProvider(ILogger logger, string clientId, string clientSecret, ISerializer serializer = null, Func<HttpClient> httpClientFunc = null)
         {
             if (string.IsNullOrWhiteSpace(clientId))
             {
@@ -39,18 +41,14 @@
                 throw new ArgumentNullException(nameof(clientSecret), "clientSecret is null.");
             }
 
-            Serializer = serializer ?? SerializerFactory.Get();     
+            Serializer = serializer ?? SerializerFactory.Get();
             OAuthRequest = new GenerateOAuthToken(clientId, clientSecret);
             var httpFunc = httpClientFunc ?? HttpClientFactory.Get;
+            _ownsHttpClient = httpClientFunc == null;
             _httpClient = httpFunc();
 
-            _logger = log() ?? LogProvider.For<ArcGISOnlineAppLoginOAuthProvider>();
-            _logger.DebugFormat("Created new token provider for {0}", RootUrl);
-        }
-
-        ~ArcGISOnlineAppLoginOAuthProvider()
-        {
-            Dispose(false);
+            _logger = logger ?? ArcGISLogging.For<ArcGISOnlineAppLoginOAuthProvider>();
+            _logger.LogDebug("Created new token provider for {RootUrl}", RootUrl);
         }
 
         protected virtual void Dispose(bool disposing)
@@ -59,7 +57,12 @@
             {
                 if (_httpClient != null)
                 {
-                    _httpClient.Dispose();
+                    // Only dispose clients this library created; caller-supplied clients are
+                    // owned by the caller and may be shared across gateways.
+                    if (_ownsHttpClient)
+                    {
+                        _httpClient.Dispose();
+                    }
                     _httpClient = null;
                 }
                 _token = null;
@@ -69,7 +72,6 @@
         public void Dispose()
         {
             Dispose(true);
-            GC.SuppressFinalize(this);
         }
 
         public string RootUrl
@@ -93,7 +95,7 @@
 
             _token = null; // reset the Token
 
-            HttpContent content = new FormUrlEncodedContent(Serializer.AsDictionary(OAuthRequest));
+            using var content = new FormUrlEncodedContent(Serializer.AsDictionary(OAuthRequest));
 
             if (CancelPendingRequests)
             {
@@ -103,14 +105,14 @@
             string resultString = string.Empty;
             try
             {
-                HttpResponseMessage response = await _httpClient.PostAsync(RootUrl, content, ct).ConfigureAwait(false);
+                using var response = await _httpClient.PostAsync(RootUrl, content, ct).ConfigureAwait(false);
                 response.EnsureSuccessStatusCode();
 
                 resultString = await response.Content.ReadAsStringAsync().ConfigureAwait(false);
             }
             catch (TaskCanceledException tce)
             {
-                _logger.WarnException("Token request cancelled (exception swallowed)", tce);
+                _logger.LogWarning(tce, "Token request cancelled (exception swallowed)");
                 return default(Token);
             }
 

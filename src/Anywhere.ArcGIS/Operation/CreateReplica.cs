@@ -2,12 +2,12 @@
 {
     using System;
     using System.Collections.Generic;
+    using System.IO;
     using System.Linq;
     using System.Runtime.Serialization;
+    using System.Text.RegularExpressions;
     using Anywhere.ArcGIS.Common;
     using Anywhere.ArcGIS.Operation;
-    using System.Text.RegularExpressions;
-    using System.IO;
 
 
     /// <summary>
@@ -42,9 +42,7 @@
         {
             get
             {
-                return Geometry == null
-                    ? GeometryTypes.Envelope
-                    : GeometryTypes.TypeMap[Geometry.GetType()]();
+                return GeometryTypes.ToTypeName(Geometry?.GetType());
             }
         }
 

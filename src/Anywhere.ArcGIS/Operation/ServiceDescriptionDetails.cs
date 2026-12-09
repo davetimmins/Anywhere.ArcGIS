@@ -1,10 +1,10 @@
 ﻿namespace Anywhere.ArcGIS.Operation
 {
-    using Common;
     using System;
     using System.Collections.Generic;
     using System.Linq;
     using System.Runtime.Serialization;
+    using Common;
 
     /// <summary>
     /// Request for the details of an ArcGIS Server service
@@ -16,19 +16,28 @@
         /// Request for the details of an ArcGIS Server service
         /// </summary>
         /// <param name="serviceDescription">A <see cref="ServiceDescription"/> from a previous call to DescribeSite</param>
+        /// <param name="beforeRequest">Optional callback invoked before the request is sent.</param>
+        /// <param name="afterRequest">Optional callback invoked with the raw response after the request completes.</param>
         public ServiceDescriptionDetails(ServiceDescription serviceDescription, Action beforeRequest = null, Action<string> afterRequest = null)
-            : base(serviceDescription.ArcGISServerEndpoint, beforeRequest, afterRequest)
+            : base(GetEndpoint(serviceDescription), beforeRequest, afterRequest)
+        { }
+
+        static IEndpoint GetEndpoint(ServiceDescription serviceDescription)
         {
             if (serviceDescription == null)
             {
                 throw new ArgumentNullException(nameof(serviceDescription));
             }
+
+            return serviceDescription.ArcGISServerEndpoint;
         }
 
         /// <summary>
         /// Request for the details of an ArcGIS Server service
         /// </summary>
-        /// <param name="serviceEndpoint"></param>
+        /// <param name="serviceEndpoint">The service resource to describe.</param>
+        /// <param name="beforeRequest">Optional callback invoked before the request is sent.</param>
+        /// <param name="afterRequest">Optional callback invoked with the raw response after the request completes.</param>
         public ServiceDescriptionDetails(IEndpoint serviceEndpoint, Action beforeRequest = null, Action<string> afterRequest = null)
             : base(serviceEndpoint, beforeRequest, afterRequest)
         { }

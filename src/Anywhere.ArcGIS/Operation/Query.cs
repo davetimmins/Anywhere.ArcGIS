@@ -1,8 +1,8 @@
-﻿using Anywhere.ArcGIS.Common;
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.Serialization;
+using Anywhere.ArcGIS.Common;
 
 namespace Anywhere.ArcGIS.Operation
 {
@@ -20,6 +20,8 @@ namespace Anywhere.ArcGIS.Operation
         /// Represents a request for a query against a service resource
         /// </summary>
         /// <param name="endpoint">Resource to apply the query against</param>
+        /// <param name="beforeRequest">Optional callback invoked before the request is sent.</param>
+        /// <param name="afterRequest">Optional callback invoked with the raw response after the request completes.</param>
         public Query(ArcGISServerEndpoint endpoint, Action beforeRequest = null, Action<string> afterRequest = null)
             : base(endpoint.RelativeUrl.Trim('/') + "/" + Operations.Query, beforeRequest, afterRequest)
         {
@@ -65,9 +67,7 @@ namespace Anywhere.ArcGIS.Operation
         {
             get
             {
-                return Geometry == null
-                    ? GeometryTypes.Envelope
-                    : GeometryTypes.TypeMap[Geometry.GetType()]();
+                return GeometryTypes.ToTypeName(Geometry?.GetType());
             }
         }
 
@@ -177,6 +177,7 @@ namespace Anywhere.ArcGIS.Operation
         /// <summary>
         /// If true, returns distinct values based on the fields specified in outFields.
         /// This parameter applies only if supportsAdvancedQueries property of the layer is true.
+        /// </summary>
         [DataMember(Name = "returnDistinctValues")]
         public bool ReturnDistinctValues { get; set; }
 
@@ -189,7 +190,7 @@ namespace Anywhere.ArcGIS.Operation
         /// <summary>
         /// One or more field names on which the features/records need to be ordered.
         /// Use ASC or DESC for ascending or descending, respectively, following every field to control the ordering.
-        /// Defaults to ASC (ascending order) if <ORDER> is unspecified.
+        /// Defaults to ASC (ascending order) if &lt;ORDER&gt; is unspecified.
         /// </summary>
         /// <remarks>Default is '*' (all fields)</remarks>
         [DataMember(Name = "orderByFields")]
@@ -282,7 +283,7 @@ namespace Anywhere.ArcGIS.Operation
         public string GeometryTypeString { get; set; }
 
         [IgnoreDataMember]
-        public Type GeometryType { get { return GeometryTypes.ToTypeMap[GeometryTypeString](); } }
+        public Type GeometryType { get { return GeometryTypes.ToType(GeometryTypeString); } }
 
         [DataMember(Name = "features")]
         public IEnumerable<Feature<T>> Features { get; set; }
@@ -445,6 +446,26 @@ namespace Anywhere.ArcGIS.Operation
             { GeometryTypes.Polygon, () => typeof(Polygon) },
             { GeometryTypes.Polyline, () => typeof(Polyline) }
         };
+
+        /// <summary>
+        /// Resolves the CLR type for an ArcGIS geometry type string, or null when the value is unknown.
+        /// </summary>
+        public static Type ToType(string geometryType)
+        {
+            return geometryType != null && ToTypeMap.TryGetValue(geometryType, out var factory)
+                ? factory()
+                : null;
+        }
+
+        /// <summary>
+        /// Resolves the ArcGIS geometry type string for a CLR type, defaulting to envelope when the type is unknown.
+        /// </summary>
+        public static string ToTypeName(Type geometryType)
+        {
+            return geometryType != null && TypeMap.TryGetValue(geometryType, out var factory)
+                ? factory()
+                : Envelope;
+        }
 
         public const string Point = "esriGeometryPoint";
         public const string MultiPoint = "esriGeometryMultipoint";

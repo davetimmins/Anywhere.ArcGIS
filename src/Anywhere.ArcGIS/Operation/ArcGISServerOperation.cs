@@ -1,6 +1,6 @@
 ﻿using System;
-using Anywhere.ArcGIS.Common;
 using System.Runtime.Serialization;
+using Anywhere.ArcGIS.Common;
 
 namespace Anywhere.ArcGIS.Operation
 {
@@ -18,20 +18,20 @@ namespace Anywhere.ArcGIS.Operation
 
         public ArcGISServerOperation(string endpoint, Action beforeRequest = null, Action<string> afterRequest = null)
             : this(new ArcGISServerEndpoint(endpoint), beforeRequest, afterRequest)
-        { }        
+        { }
 
         [IgnoreDataMember]
         public Action BeforeRequest { get; }
 
         [IgnoreDataMember]
         public Action<string> AfterRequest { get; }
-        
+
         [IgnoreDataMember]
         public IEndpoint Endpoint { get; }
 
         [IgnoreDataMember]
         public string RelativeUrl => Endpoint.RelativeUrl;
 
-        public string BuildAbsoluteUrl(string rootUrl) => Endpoint.BuildAbsoluteUrl(rootUrl);        
-    }   
+        public string BuildAbsoluteUrl(string rootUrl) => Endpoint.BuildAbsoluteUrl(rootUrl);
+    }
 }

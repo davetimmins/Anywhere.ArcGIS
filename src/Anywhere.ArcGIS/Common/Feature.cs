@@ -46,7 +46,7 @@ namespace Anywhere.ArcGIS.Common
 
             _idFieldName = idFieldName;
             Attributes = new Dictionary<string, object>(featureToCopy.Attributes);
-            Geometry = (T) featureToCopy.Geometry?.Clone();
+            Geometry = (T)featureToCopy.Geometry?.Clone();
         }
 
         [DataMember(Name = "geometry")]
@@ -150,12 +150,33 @@ namespace Anywhere.ArcGIS.Common
 
         public bool AttributesAreTheSame(Feature<T> other)
         {
-            if (other == null || other.Attributes == null || Attributes == null || !Attributes.Any())
+            if (other == null)
             {
                 return false;
             }
 
-            return (Attributes.Count == other.Attributes.Count) && !(Attributes.Except(other.Attributes)).Any();
+            var thisAttributes = Attributes;
+            var otherAttributes = other.Attributes;
+
+            if (thisAttributes == null || otherAttributes == null)
+            {
+                return ReferenceEquals(thisAttributes, otherAttributes);
+            }
+
+            if (thisAttributes.Count != otherAttributes.Count)
+            {
+                return false;
+            }
+
+            foreach (var attribute in thisAttributes)
+            {
+                if (!otherAttributes.TryGetValue(attribute.Key, out var value) || !Equals(value, attribute.Value))
+                {
+                    return false;
+                }
+            }
+
+            return true;
         }
 
         public bool Equals(Feature<T> other)
@@ -177,8 +198,20 @@ namespace Anywhere.ArcGIS.Common
         {
             unchecked
             {
-                return (EqualityComparer<T>.Default.GetHashCode(Geometry) * 397) 
-                    ^ (Attributes != null ? Attributes.GetHashCode() : 0);
+                var hashCode = Geometry == null ? 0 : EqualityComparer<T>.Default.GetHashCode(Geometry);
+
+                if (Attributes != null)
+                {
+                    // Attributes is a dictionary, so order the entries by key to produce a stable hash that
+                    // matches the order-independent equality implemented by AttributesAreTheSame.
+                    foreach (var attribute in Attributes.OrderBy(a => a.Key, StringComparer.Ordinal))
+                    {
+                        hashCode = (hashCode * 397) ^ (attribute.Key != null ? attribute.Key.GetHashCode() : 0);
+                        hashCode = (hashCode * 397) ^ (attribute.Value != null ? attribute.Value.GetHashCode() : 0);
+                    }
+                }
+
+                return hashCode;
             }
         }
 

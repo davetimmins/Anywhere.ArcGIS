@@ -1,10 +1,10 @@
 ﻿namespace Anywhere.ArcGIS.Operation
 {
-    using Common;
     using System;
     using System.Collections.Generic;
     using System.Linq;
     using System.Runtime.Serialization;
+    using Common;
 
     /// <summary>
     /// Request for the details of an ArcGIS Server service layer
@@ -15,7 +15,9 @@
         /// <summary>
         /// Request for the details of an ArcGIS Server service layer
         /// </summary>
-        /// <param name="serviceEndpoint"></param>
+        /// <param name="serviceEndpoint">The service layer resource to describe.</param>
+        /// <param name="beforeRequest">Optional callback invoked before the request is sent.</param>
+        /// <param name="afterRequest">Optional callback invoked with the raw response after the request completes.</param>
         public ServiceLayerDescription(IEndpoint serviceEndpoint, Action beforeRequest = null, Action<string> afterRequest = null)
             : base(serviceEndpoint, beforeRequest, afterRequest)
         { }
@@ -49,7 +51,7 @@
         public string GeometryTypeString { get; set; }
 
         [IgnoreDataMember]
-        public Type GeometryType { get { return GeometryTypes.ToTypeMap[GeometryTypeString](); } }
+        public Type GeometryType { get { return GeometryTypes.ToType(GeometryTypeString); } }
 
         [DataMember(Name = "copyrightText")]
         public string CopyrightText { get; set; }
