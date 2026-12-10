@@ -16,7 +16,7 @@
     public class ArcGISGateway : PortalGateway
     {
         public ArcGISGateway()
-            : this(@"http://sampleserver3.arcgisonline.com/ArcGIS/", null)
+            : this(@"https://sampleserver6.arcgisonline.com/arcgis/", null)
         { }
 
         public ArcGISGateway(string root, ITokenProvider tokenProvider)
@@ -48,7 +48,7 @@
         }
 
         [Theory]
-        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/")]
+        [InlineData("https://sampleserver6.arcgisonline.com/arcgis/")]
         [InlineData("https://services.arcgisonline.co.nz/arcgis")]
         public async Task CanPingServer(string rootUrl)
         {
@@ -64,7 +64,7 @@
         }
 
         [Theory]
-        [InlineData("http://sampleserver6.arcgisonline.com/ArcGIS/")]
+        [InlineData("https://sampleserver6.arcgisonline.com/arcgis/")]
         [InlineData("https://services.arcgisonline.co.nz/arcgis")]
         [InlineData("https://services.arcgisonline.com/arcgis")]
         public async Task CanGetServerInfo(string rootUrl)
@@ -106,8 +106,8 @@
         }
 
         [Theory]
-        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/")]
-        [InlineData("http://services.arcgisonline.com/arcgis")]
+        [InlineData("https://sampleserver6.arcgisonline.com/arcgis/")]
+        [InlineData("https://services.arcgisonline.com/arcgis")]
         public async Task CanDescribeSiteServices(string rootUrl)
         {
             var gateway = new PortalGateway(rootUrl);
@@ -174,8 +174,8 @@
         }
 
         [Theory]
-        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Petroleum/KSWells/MapServer")]
-        [InlineData("http://services.arcgisonline.co.nz/arcgis", "Canvas/Light/MapServer")]
+        [InlineData("https://sampleserver6.arcgisonline.com/arcgis/", "Precipitation/MapServer")]
+        [InlineData("https://services.arcgisonline.co.nz/arcgis", "Canvas/Light/MapServer")]
         public async Task CanDescribeLegend(string rootUrl, string mapUrl)
         {
             var gateway = new PortalGateway(rootUrl);
@@ -215,6 +215,8 @@
         }
 
 
+        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Precipitation/MapServer", 192, 32)]
+        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Precipitation/MapServer", 396, 64)]
         [Fact]
         public async Task GatewayDoesAutoPost()
         {
@@ -317,7 +319,7 @@
         }
 
         [Theory]
-        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS", "/Petroleum/KSWells/MapServer/0")]
+        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS", "/Precipitation/MapServer/0")]
         [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS", "Earthquakes/Since_1970/MapServer/0")]
         public async Task QueryCanReturnPointFeatures(string rootUrl, string relativeUrl)
         {
