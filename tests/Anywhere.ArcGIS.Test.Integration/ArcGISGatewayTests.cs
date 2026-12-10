@@ -155,10 +155,6 @@
         }
 
         [Theory]
-        //[InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Petroleum/KSWells/MapServer/0")]
-        //[InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Petroleum/KSWells/MapServer/1")]
-        //[InlineData("http://services.arcgisonline.co.nz/arcgis", "Canvas/Light/MapServer/0")]
-        //[InlineData("https://services1.arcgis.com/dOFzdrPdRgtU4fRo/ArcGIS", "ServiceDefDouble/FeatureServer/0")]
         [InlineData("https://services2.arcgis.com/dEKgZETqwmDAh1rP/ArcGIS", "superseded_cp2014_v18_2020_Neighbourhood_Plan_boundaries/FeatureServer/0")]
         public async Task CanDescribeLayer(string rootUrl, string layerUrl)
         {
@@ -190,8 +186,8 @@
             Assert.True(layerResponse.Layers.Any());
         }
         [Theory]
-        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Petroleum/KSWells/MapServer", 192, 32)]
-        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Petroleum/KSWells/MapServer", 396, 64)]
+        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Precipitation/MapServer", 192, 32)]
+        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Precipitation/MapServer", 396, 64)]
         public async Task CanDescribeLegend2(string rootUrl, string mapUrl, int? dpi, int? size)
         {
             var gateway = new PortalGateway(rootUrl);
@@ -215,8 +211,6 @@
         }
 
 
-        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Precipitation/MapServer", 192, 32)]
-        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Precipitation/MapServer", 396, 64)]
         [Fact]
         public async Task GatewayDoesAutoPost()
         {
