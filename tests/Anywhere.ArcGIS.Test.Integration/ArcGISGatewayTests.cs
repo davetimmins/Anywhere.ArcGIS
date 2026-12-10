@@ -16,7 +16,7 @@
     public class ArcGISGateway : PortalGateway
     {
         public ArcGISGateway()
-            : this(@"http://sampleserver3.arcgisonline.com/ArcGIS/", null)
+            : this(@"https://sampleserver6.arcgisonline.com/arcgis/", null)
         { }
 
         public ArcGISGateway(string root, ITokenProvider tokenProvider)
@@ -48,7 +48,7 @@
         }
 
         [Theory]
-        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/")]
+        [InlineData("https://sampleserver6.arcgisonline.com/arcgis/")]
         [InlineData("https://services.arcgisonline.co.nz/arcgis")]
         public async Task CanPingServer(string rootUrl)
         {
@@ -64,7 +64,7 @@
         }
 
         [Theory]
-        [InlineData("http://sampleserver6.arcgisonline.com/ArcGIS/")]
+        [InlineData("https://sampleserver6.arcgisonline.com/arcgis/")]
         [InlineData("https://services.arcgisonline.co.nz/arcgis")]
         [InlineData("https://services.arcgisonline.com/arcgis")]
         public async Task CanGetServerInfo(string rootUrl)
@@ -106,8 +106,8 @@
         }
 
         [Theory]
-        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/")]
-        [InlineData("http://services.arcgisonline.com/arcgis")]
+        [InlineData("https://sampleserver6.arcgisonline.com/arcgis/")]
+        [InlineData("https://services.arcgisonline.com/arcgis")]
         public async Task CanDescribeSiteServices(string rootUrl)
         {
             var gateway = new PortalGateway(rootUrl);
@@ -155,10 +155,6 @@
         }
 
         [Theory]
-        //[InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Petroleum/KSWells/MapServer/0")]
-        //[InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Petroleum/KSWells/MapServer/1")]
-        //[InlineData("http://services.arcgisonline.co.nz/arcgis", "Canvas/Light/MapServer/0")]
-        //[InlineData("https://services1.arcgis.com/dOFzdrPdRgtU4fRo/ArcGIS", "ServiceDefDouble/FeatureServer/0")]
         [InlineData("https://services2.arcgis.com/dEKgZETqwmDAh1rP/ArcGIS", "superseded_cp2014_v18_2020_Neighbourhood_Plan_boundaries/FeatureServer/0")]
         public async Task CanDescribeLayer(string rootUrl, string layerUrl)
         {
@@ -174,8 +170,8 @@
         }
 
         [Theory]
-        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Petroleum/KSWells/MapServer")]
-        [InlineData("http://services.arcgisonline.co.nz/arcgis", "Canvas/Light/MapServer")]
+        [InlineData("https://sampleserver6.arcgisonline.com/arcgis/", "Precipitation/MapServer")]
+        [InlineData("https://services.arcgisonline.co.nz/arcgis", "Canvas/Light/MapServer")]
         public async Task CanDescribeLegend(string rootUrl, string mapUrl)
         {
             var gateway = new PortalGateway(rootUrl);
@@ -190,8 +186,8 @@
             Assert.True(layerResponse.Layers.Any());
         }
         [Theory]
-        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Petroleum/KSWells/MapServer", 192, 32)]
-        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Petroleum/KSWells/MapServer", 396, 64)]
+        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Precipitation/MapServer", 192, 32)]
+        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS/", "Precipitation/MapServer", 396, 64)]
         public async Task CanDescribeLegend2(string rootUrl, string mapUrl, int? dpi, int? size)
         {
             var gateway = new PortalGateway(rootUrl);
@@ -258,7 +254,14 @@
         }
 
         [Theory]
-        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS", "Earthquakes/Since_1970/MapServer/0")]
+        [InlineData("https://sampleserver6.arcgisonline.com/arcgis", "PhoneIncidents/FeatureServer/0")]
+        public async Task QueryCanGetBatchFeaturesIGeometry(string rootUrl, string relativeUrl)
+        {
+            await QueryCanGetBatchFeatures<IGeometry>(rootUrl, relativeUrl, true, "esriGeometryPoint");
+        }
+
+        [Theory]
+        [InlineData("https://sampleserver6.arcgisonline.com/arcgis", "Earthquakes/Since_1970/MapServer/0")]
         [InlineData("https://services.arcgis.com/P3ePLMYs2RVChkJx/ArcGIS", "USA_Major_Cities/FeatureServer/0")]
         public async Task QueryCanGetBatchFeaturesPoint(string rootUrl, string relativeUrl)
         {
@@ -272,7 +275,7 @@
             await QueryCanGetBatchFeatures<Polygon>(rootUrl, relativeUrl, false);
         }
 
-        private async Task QueryCanGetBatchFeatures<T>(string rootUrl, string relativeUrl, bool returnGeometry)
+        private async Task QueryCanGetBatchFeatures<T>(string rootUrl, string relativeUrl, bool returnGeometry, string overrideReturnType = null)
             where T : IGeometry
         {
             var gateway = new PortalGateway(rootUrl);
@@ -298,12 +301,19 @@
             {
                 Assert.NotNull(result.SpatialReference);
                 Assert.True(result.Features.All(i => i.Geometry != null));
-                Assert.Equal(typeof(T), result.GeometryType);
+                if (string.IsNullOrEmpty(overrideReturnType))
+                {
+                    Assert.Equal(typeof(T), result.GeometryType);
+                }
+                else
+                {
+                    Assert.Equal(overrideReturnType, result.GeometryTypeString);
+                }
             }
         }
 
         [Theory]
-        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS", "/Petroleum/KSWells/MapServer/0")]
+        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS", "/Precipitation/MapServer/0")]
         [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS", "Earthquakes/Since_1970/MapServer/0")]
         public async Task QueryCanReturnPointFeatures(string rootUrl, string relativeUrl)
         {

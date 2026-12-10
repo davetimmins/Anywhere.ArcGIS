@@ -186,6 +186,44 @@ namespace ArcGIS.Test
             Assert.Equal(typeof(Point), response.GeometryType);
         }
 
+        [Theory]
+        [InlineData("esriGeometryPoint", "{\"x\":1.5,\"y\":-2.5}", typeof(Point))]
+        [InlineData("esriGeometryMultipoint", "{\"points\":[[1,2],[3,4]]}", typeof(MultiPoint))]
+        [InlineData("esriGeometryPolyline", "{\"paths\":[[[1,2],[3,4]]]}", typeof(Polyline))]
+        [InlineData("esriGeometryPolygon", "{\"rings\":[[[1,2],[3,4],[1,2]]]}", typeof(Polygon))]
+        [InlineData("esriGeometryEnvelope", "{\"xmin\":1,\"ymin\":2,\"xmax\":3,\"ymax\":4}", typeof(Extent))]
+        public void CanDeserialiseFeaturesWithInferredGeometryType(string geometryType, string geometry, Type expectedType)
+        {
+            var serializer = new JsonDotNetSerializer();
+            var json = $"{{\"geometryType\":\"{geometryType}\",\"features\":[{{\"geometry\":{geometry}}}]}}";
+
+            var response = serializer.AsPortalResponse<QueryResponse<IGeometry>>(json);
+
+            Assert.Equal(expectedType, Assert.Single(response.Features).Geometry.GetType());
+            Assert.Equal(expectedType, response.GeometryType);
+        }
+
+        [Fact]
+        public void GeometryTypeIsInferredFromDeserialisedGeometryWhenNotProvided()
+        {
+            var serializer = new JsonDotNetSerializer();
+
+            var response = serializer.AsPortalResponse<QueryResponse<IGeometry>>(
+                "{\"features\":[{\"geometry\":{\"xmin\":1,\"ymin\":2,\"xmax\":3,\"ymax\":4}}]}");
+
+            Assert.Equal(typeof(Extent), response.GeometryType);
+        }
+
+        [Fact]
+        public void CannotDeserialiseUnsupportedGeometryShapeAsIGeometry()
+        {
+            var serializer = new JsonDotNetSerializer();
+
+            Assert.Throws<Newtonsoft.Json.JsonSerializationException>(() =>
+                serializer.AsPortalResponse<QueryResponse<IGeometry>>(
+                    "{\"features\":[{\"geometry\":{\"unsupported\":true}}]}"));
+        }
+
         [Fact]
         public void CanDeserialiseErrorResponse()
         {

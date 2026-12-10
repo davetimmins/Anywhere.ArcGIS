@@ -261,6 +261,10 @@ namespace Anywhere.ArcGIS.Operation
         public string DistanceUnits { get; set; }
     }
 
+    /// <summary>
+    /// Query response. Use <see cref="IGeometry"/> for <typeparamref name="T"/> to infer each
+    /// feature's concrete geometry type from its response JSON.
+    /// </summary>
     [DataContract]
     public class QueryResponse<T> : PortalResponse
         where T : IGeometry
@@ -283,7 +287,21 @@ namespace Anywhere.ArcGIS.Operation
         public string GeometryTypeString { get; set; }
 
         [IgnoreDataMember]
-        public Type GeometryType { get { return GeometryTypes.ToType(GeometryTypeString); } }
+        public Type GeometryType
+        {
+            get
+            {
+                var geometryType = GeometryTypes.ToType(GeometryTypeString);
+                if (geometryType != null)
+                {
+                    return geometryType;
+                }
+
+                var feature = Features?.FirstOrDefault(candidate =>
+                    candidate != null && !ReferenceEquals(candidate.Geometry, null));
+                return feature == null ? null : feature.Geometry.GetType();
+            }
+        }
 
         [DataMember(Name = "features")]
         public IEnumerable<Feature<T>> Features { get; set; }
