@@ -25,12 +25,12 @@
         public JsonDotNetSerializer(Newtonsoft.Json.JsonSerializerSettings settings = null)
         {
             _settings = settings ?? new Newtonsoft.Json.JsonSerializerSettings
-                {
-                    NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore,
-                    MissingMemberHandling = Newtonsoft.Json.MissingMemberHandling.Ignore,
-                    StringEscapeHandling = Newtonsoft.Json.StringEscapeHandling.EscapeHtml,
-                    TypeNameHandling = Newtonsoft.Json.TypeNameHandling.None
-                };
+            {
+                NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore,
+                MissingMemberHandling = Newtonsoft.Json.MissingMemberHandling.Ignore,
+                StringEscapeHandling = Newtonsoft.Json.StringEscapeHandling.EscapeHtml,
+                TypeNameHandling = Newtonsoft.Json.TypeNameHandling.None
+            };
         }
 
         public Dictionary<string, string> AsDictionary<T>(T objectToConvert) where T : CommonParameters
