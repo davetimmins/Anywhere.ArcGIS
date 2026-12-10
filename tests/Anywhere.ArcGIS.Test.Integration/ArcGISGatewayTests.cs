@@ -258,7 +258,14 @@
         }
 
         [Theory]
-        [InlineData("http://sampleserver3.arcgisonline.com/ArcGIS", "Earthquakes/Since_1970/MapServer/0")]
+        [InlineData("https://sampleserver6.arcgisonline.com/arcgis", "PhoneIncidents/FeatureServer/0")]
+        public async Task QueryCanGetBatchFeaturesIGeometry(string rootUrl, string relativeUrl)
+        {
+            await QueryCanGetBatchFeatures<IGeometry>(rootUrl, relativeUrl, true, "esriGeometryPoint");
+        }
+
+        [Theory]
+        [InlineData("https://sampleserver6.arcgisonline.com/arcgis", "Earthquakes/Since_1970/MapServer/0")]
         [InlineData("https://services.arcgis.com/P3ePLMYs2RVChkJx/ArcGIS", "USA_Major_Cities/FeatureServer/0")]
         public async Task QueryCanGetBatchFeaturesPoint(string rootUrl, string relativeUrl)
         {
@@ -272,7 +279,7 @@
             await QueryCanGetBatchFeatures<Polygon>(rootUrl, relativeUrl, false);
         }
 
-        private async Task QueryCanGetBatchFeatures<T>(string rootUrl, string relativeUrl, bool returnGeometry)
+        private async Task QueryCanGetBatchFeatures<T>(string rootUrl, string relativeUrl, bool returnGeometry, string overrideReturnType = null)
             where T : IGeometry
         {
             var gateway = new PortalGateway(rootUrl);
@@ -298,7 +305,14 @@
             {
                 Assert.NotNull(result.SpatialReference);
                 Assert.True(result.Features.All(i => i.Geometry != null));
-                Assert.Equal(typeof(T), result.GeometryType);
+                if (string.IsNullOrEmpty(overrideReturnType))
+                {
+                    Assert.Equal(typeof(T), result.GeometryType);
+                }
+                else
+                {
+                    Assert.Equal(overrideReturnType, result.GeometryTypeString);
+                }
             }
         }
 

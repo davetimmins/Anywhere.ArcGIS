@@ -2,7 +2,9 @@
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
     using Anywhere.ArcGIS;
+    using Anywhere.ArcGIS.Common;
     using Anywhere.ArcGIS.Operation;
 
     public class JsonDotNetSerializer : ISerializer
@@ -23,12 +25,12 @@
         public JsonDotNetSerializer(Newtonsoft.Json.JsonSerializerSettings settings = null)
         {
             _settings = settings ?? new Newtonsoft.Json.JsonSerializerSettings
-            {
-                NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore,
-                MissingMemberHandling = Newtonsoft.Json.MissingMemberHandling.Ignore,
-                StringEscapeHandling = Newtonsoft.Json.StringEscapeHandling.EscapeHtml,
-                TypeNameHandling = Newtonsoft.Json.TypeNameHandling.None
-            };
+                {
+                    NullValueHandling = Newtonsoft.Json.NullValueHandling.Ignore,
+                    MissingMemberHandling = Newtonsoft.Json.MissingMemberHandling.Ignore,
+                    StringEscapeHandling = Newtonsoft.Json.StringEscapeHandling.EscapeHtml,
+                    TypeNameHandling = Newtonsoft.Json.TypeNameHandling.None
+                };
         }
 
         public Dictionary<string, string> AsDictionary<T>(T objectToConvert) where T : CommonParameters
@@ -39,7 +41,7 @@
             }
 
             // Build the token directly instead of serializing to a string and parsing it back.
-            var serializer = Newtonsoft.Json.JsonSerializer.Create(_settings);
+            var serializer = CreateSerializer();
             var jobject = Newtonsoft.Json.Linq.JObject.FromObject(objectToConvert, serializer);
 
             var dict = new Dictionary<string, string>(jobject.Count);
@@ -70,7 +72,22 @@
 
         public T AsPortalResponse<T>(string dataToConvert) where T : IPortalResponse
         {
-            return Newtonsoft.Json.JsonConvert.DeserializeObject<T>(dataToConvert, _settings);
+            using (var textReader = new System.IO.StringReader(dataToConvert))
+            using (var jsonReader = new Newtonsoft.Json.JsonTextReader(textReader))
+            {
+                return CreateSerializer().Deserialize<T>(jsonReader);
+            }
+        }
+
+        Newtonsoft.Json.JsonSerializer CreateSerializer()
+        {
+            var serializer = Newtonsoft.Json.JsonSerializer.Create(_settings);
+            if (!serializer.Converters.Any(converter => converter is GeometryJsonConverter))
+            {
+                serializer.Converters.Add(new GeometryJsonConverter());
+            }
+
+            return serializer;
         }
     }
 }
